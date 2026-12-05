@@ -8,7 +8,10 @@ import * as Yup from 'yup';
 import FormProvider from '../../components/hook-form/FormProvider';
 import { RHFTextField } from '../../components/hook-form';
 import { requestAuth } from '../../services/appChatSocket';
-import { setCurrentUser } from '../../services/profileStorage';
+import {
+    setCurrentUser,
+    setLoginCode,
+} from "../../services/profileStorage";
 type LoginInput = { user: string; pass: string };
 import '../../styles/login.scss';
 
@@ -27,14 +30,35 @@ export default function LoginForm() {
     });
 
     const onSubmit = async (values: LoginInput) => {
-        setApiError('');
+        setApiError("");
+
         try {
             const username = values.user.trim();
-            await requestAuth('LOGIN', { user: username, pass: values.pass });
+
+            const response = await requestAuth("LOGIN", {
+                user: username,
+                pass: values.pass,
+            });
+
+            const loginData = response.data as
+                | { RE_LOGIN_CODE?: unknown }
+                | undefined;
+
+            const loginCode = loginData?.RE_LOGIN_CODE;
+
+            if (typeof loginCode !== "string" || !loginCode) {
+                throw new Error("Máy chủ không trả về RE_LOGIN_CODE.");
+            }
+
             setCurrentUser(username);
-            navigate('/app', { replace: true });
+            setLoginCode(loginCode);
+            navigate("/app", { replace: true });
         } catch (error) {
-            setApiError(error instanceof Error ? error.message : 'Đăng nhập thất bại. Vui lòng thử lại.');
+            setApiError(
+                error instanceof Error
+                    ? error.message
+                    : "Đăng nhập thất bại. Vui lòng thử lại.",
+            );
         }
     };
 

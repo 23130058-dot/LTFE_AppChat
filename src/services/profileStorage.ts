@@ -9,7 +9,7 @@ export interface StoredProfile {
     birthDate: string;
     bio: string;
 }
-
+const LOGIN_CODE_KEY = "appchat_re_login_code";
 const PROFILE_PREFIX = 'appchat_profile_';
 const CURRENT_USER_KEY = 'appchat_current_user';
 
@@ -57,4 +57,15 @@ export function saveCurrentProfile(profile: StoredProfile): void {
 
 export function clearCurrentUser(): void {
     localStorage.removeItem(CURRENT_USER_KEY);
+}
+export function setLoginCode(code: string): void {
+    localStorage.setItem(LOGIN_CODE_KEY, code);
+}
+
+export function getLoginCode(): string {
+    return localStorage.getItem(LOGIN_CODE_KEY) || "";
+}
+
+export function clearLoginCode(): void {
+    localStorage.removeItem(LOGIN_CODE_KEY);
 }
