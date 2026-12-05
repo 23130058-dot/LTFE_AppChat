@@ -21,4 +21,5 @@ export interface Chat{
     pinned?: boolean;
     muted?: boolean;
     messages: Message[];
+    chatType?: 0 | 1;
 }

@@ -10,7 +10,12 @@ type SocketResponse = {
     error?: string;
 };
 
-export type AuthEvent = 'LOGIN' | 'REGISTER' | 'FORGOT_PASSWORD' | 'RESET_PASSWORD';
+export type AuthEvent =
+    | "LOGIN"
+    | "REGISTER"
+    | "FORGOT_PASSWORD"
+    | "RESET_PASSWORD"
+    | "RE_LOGIN";
 
 let socket: WebSocket | null = null;
 let manualClose = false;

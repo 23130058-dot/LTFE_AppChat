@@ -9,8 +9,38 @@ import Register from "./pages/auth/Register";
 import ResetPassword from "./pages/auth/ResetPassword";
 import NewPassword from "./pages/auth/NewPassword";
 import GroupDetailsPage from "./pages/Groups/GroupDetailsPage";
+import { useEffect } from "react";
+import {
+    connect,
+    onOpen,
+    requestAuth,
+} from "./services/appChatSocket";
+import {
+    getCurrentUser,
+    getLoginCode,
+} from "./services/profileStorage";
 
 function AuthLayout({ children }: { children: ReactNode }) {
+    useEffect(() => {
+        const relogin = () => {
+            const user = getCurrentUser();
+            const code = getLoginCode();
+
+            if (!user || !code) return;
+
+            void requestAuth("RE_LOGIN", { user, code }).catch((error) => {
+                console.error("Đăng nhập lại thất bại:", error);
+            });
+        };
+
+        const unsubscribe = onOpen(relogin);
+
+        if (getCurrentUser() && getLoginCode()) {
+            connect();
+        }
+
+        return unsubscribe;
+    }, []);
     return (
         <div className="auth-layout">
             {children}
