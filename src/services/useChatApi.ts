@@ -39,3 +39,58 @@ export function checkUserOnline(user: string, timeoutMs = 5000): Promise<boolean
     queue = result.catch(() => undefined);
     return result;
 }
+export interface UserChatSummary {
+    name: string;
+    type: 0 | 1;
+    actionTime: string;
+}
+
+interface GetUserListResponse {
+    status?: string;
+    event?: string;
+    data?: UserChatSummary[];
+    mes?: string;
+}
+
+export function getUserList(timeoutMs = 5000): Promise<UserChatSummary[]> {
+    return new Promise((resolve, reject) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+
+        const unsubscribe = onMessage((message) => {
+            const response = message as Partial<GetUserListResponse>;
+
+            if (response.event !== "GET_USER_LIST") return;
+
+            if (timer) clearTimeout(timer);
+            unsubscribe();
+
+            if (
+                response.status === "success" &&
+                Array.isArray(response.data)
+            ) {
+                resolve(response.data);
+            } else {
+                reject(
+                    new Error(
+                        response.mes || "Không lấy được danh sách cuộc trò chuyện.",
+                    ),
+                );
+            }
+        });
+
+        timer = setTimeout(() => {
+            unsubscribe();
+            reject(
+                new Error("Hết thời gian chờ danh sách cuộc trò chuyện."),
+            );
+        }, timeoutMs);
+
+        send({
+            action: "onchat",
+            data: {
+                event: "GET_USER_LIST",
+                data: {},
+            },
+        });
+    });
+}
