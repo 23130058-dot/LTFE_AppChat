@@ -1,162 +1,227 @@
 import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import type { Chat } from "../types/chat";
+import type { Friend } from "../types/friend";
 import ChatList from "../components/ChatList";
 import Conversation from "../components/Conversation";
 import ConversationInfo from "../components/Conversation/ConversationInfo.tsx";
 import { getUserList } from "../services/useChatApi";
+import { ensureSocketAuthenticated } from "../services/appChatSocket";
+import { getCurrentUser, getLoginCode } from "../services/profileStorage";
 import "../styles/general-app.scss";
 
-// Trang chat chinh cua app tro chuyen chat app.
+type AppLocationState = { selectedFriend?: Friend };
+type SavedChatState = { chats: Chat[]; activeId: string };
+
+function getChatStorageKey(): string {
+    const user = getCurrentUser() || "guest";
+    return `appchat:conversations:${user.trim().toLowerCase()}`;
+}
+
+function readSavedChats(): SavedChatState {
+    try {
+        const raw = localStorage.getItem(getChatStorageKey());
+        if (!raw) return { chats: [], activeId: "" };
+        const parsed = JSON.parse(raw) as Partial<SavedChatState>;
+        const chats = Array.isArray(parsed.chats) ? parsed.chats : [];
+        return {
+            chats: chats.filter((chat): chat is Chat =>
+                Boolean(chat && typeof chat.id === "string" && typeof chat.name === "string" && Array.isArray(chat.messages))
+            ),
+            activeId: typeof parsed.activeId === "string" ? parsed.activeId : "",
+        };
+    } catch (error) {
+        console.warn("Không đọc được dữ liệu chat đã lưu:", error);
+        return { chats: [], activeId: "" };
+    }
+}
 
 const GeneralApp = () => {
-    const [chats, setChats] = useState<Chat[]>([]);
-    const [activeId, setActiveId] = useState("");
-    const [showInfo, setShowInfo] = useState(false); //bang thong tin hoi thoai
-    const [isLoading, setIsLoading] = useState(true);
+    const [initialSaved] = useState<SavedChatState>(() => readSavedChats());
+    const [chats, setChats] = useState<Chat[]>(initialSaved.chats);
+    const [activeId, setActiveId] = useState(initialSaved.activeId);
+    const [showInfo, setShowInfo] = useState(false);
+    const [isLoading, setIsLoading] = useState(initialSaved.chats.length === 0);
     const [loadError, setLoadError] = useState("");
+    const [hasLoaded, setHasLoaded] = useState(initialSaved.chats.length > 0);
+    const location = useLocation();
+    const navigate = useNavigate();
+
+    useEffect(() => {
+        if (!hasLoaded) return;
+        try {
+            localStorage.setItem(getChatStorageKey(), JSON.stringify({ chats, activeId }));
+        } catch (error) {
+            console.error("Không thể lưu cuộc trò chuyện:", error);
+        }
+    }, [chats, activeId, hasLoaded]);
 
     useEffect(() => {
         let cancelled = false;
 
         const loadChats = async () => {
-            setIsLoading(true);
+            // Nếu đã có dữ liệu local thì vẫn hiển thị ngay, không che khung chat.
+            if (initialSaved.chats.length === 0) setIsLoading(true);
             setLoadError("");
 
             try {
-                const userChats = await getUserList();
+                const user = getCurrentUser();
+                const code = getLoginCode();
+                if (!user || !code) {
+                    throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+                }
 
+                await ensureSocketAuthenticated(user, code);
                 if (cancelled) return;
 
-                const loadedChats: Chat[] = userChats.map((item) => ({
-                    id: `${item.type}-${item.name}`,
-                    chatType: item.type,
-                    name: item.name,
-                    avatar_url:
-                        item.type === 1
+                const userChats = await getUserList(10000);
+                if (cancelled) return;
+                const serverChats: Chat[] = userChats.map((item) => {
+                    const id = `${item.type}-${item.name}`;
+                    const previous = initialSaved.chats.find((chat) =>
+                        chat.id === id || (chat.chatType === item.type && chat.name.toLowerCase() === item.name.toLowerCase())
+                    );
+                    return {
+                        id,
+                        chatType: item.type,
+                        name: item.name,
+                        avatar_url: previous?.avatar_url || (item.type === 1
                             ? "https://i.pravatar.cc/100?img=15"
-                            : "https://i.pravatar.cc/100?img=1",
-                    last_message: "",
-                    time: item.actionTime,
-                    unread: 0,
-                    online: false,
-                    messages: [],
-                }));
+                            : "https://i.pravatar.cc/100?img=1"),
+                        last_message: previous?.last_message || "",
+                        time: item.actionTime || previous?.time || "",
+                        unread: previous?.unread || 0,
+                        online: previous?.online || false,
+                        pinned: previous?.pinned,
+                        muted: previous?.muted,
+                        messages: previous?.messages || [],
+                    };
+                });
+                const serverIds = new Set(serverChats.map((chat) => chat.id));
+                const localOnlyChats = initialSaved.chats.filter((chat) => !serverIds.has(chat.id));
+                const mergedChats = [...localOnlyChats, ...serverChats];
 
-                setChats(loadedChats);
-                setActiveId(loadedChats[0]?.id ?? "");
+                const selectedFriend = (location.state as AppLocationState | null)?.selectedFriend;
+                let nextActiveId = mergedChats.some((chat) => chat.id === initialSaved.activeId)
+                    ? initialSaved.activeId
+                    : (mergedChats[0]?.id ?? "");
+
+                if (selectedFriend) {
+                    const friendName = selectedFriend.name.trim().toLowerCase();
+                    const friendUsername = selectedFriend.username.trim().toLowerCase();
+                    let selectedChat = mergedChats.find((chat) =>
+                            chat.chatType === 1 && (
+                                chat.name.trim().toLowerCase() === friendName ||
+                                chat.name.trim().toLowerCase() === friendUsername ||
+                                chat.id === `1-${selectedFriend.chatId}`
+                            )
+                    );
+
+                    if (!selectedChat) {
+                        selectedChat = {
+                            id: `1-${selectedFriend.chatId || selectedFriend.name}`,
+                            chatType: 1,
+                            name: selectedFriend.name,
+                            avatar_url: selectedFriend.avatar_url,
+                            last_message: "",
+                            time: "",
+                            unread: 0,
+                            online: selectedFriend.online,
+                            messages: [],
+                        };
+                        mergedChats.unshift(selectedChat);
+                    }
+                    nextActiveId = selectedChat.id;
+                    navigate(location.pathname, { replace: true, state: null });
+                }
+
+                setChats(mergedChats);
+                setActiveId(nextActiveId);
+                setHasLoaded(true);
             } catch (error) {
                 if (!cancelled) {
-                    setLoadError(
-                        error instanceof Error
-                            ? error.message
-                            : "Không tải được danh sách cuộc trò chuyện.",
-                    );
+                    const message = error instanceof Error
+                        ? error.message
+                        : "Không tải được danh sách cuộc trò chuyện.";
+                    if (initialSaved.chats.length === 0) setLoadError(message);
+                    else console.warn(message);
+                    setHasLoaded(true);
                 }
             } finally {
-                if (!cancelled) {
-                    setIsLoading(false);
-                }
+                if (!cancelled) setIsLoading(false);
             }
         };
 
         void loadChats();
-
-        return () => {
-            cancelled = true;
-        };
+        return () => { cancelled = true; };
     }, []);
 
-    // co the la undefined neu da xoa het cuoc tro chuyen
-    const active = chats.find((c) => c.id === activeId);
+    const active = chats.find((chat) => chat.id === activeId);
 
-    //chon chat thi xoa so tin chua doc
     const chonChat = (id: string) => {
         setActiveId(id);
-        setChats(chats.map((c) => (c.id === id ? { ...c, unread: 0 } : c)));
+        setChats((current) => current.map((chat) =>
+            chat.id === id ? { ...chat, unread: 0 } : chat
+        ));
     };
 
-    //gui tin vao chat dang chon
     const guiTin = (text: string) => {
+        if (!active) return;
+        const cleanText = text.trim();
+        if (!cleanText) return;
+
         const time = new Date().toLocaleTimeString("vi-VN", {
-            hour: "2-digit",
-            minute: "2-digit",
+            hour: "2-digit", minute: "2-digit",
         });
-        const tinMoi = {
-            id: Date.now().toString(),
-            text,
+        const newMessage = {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            text: cleanText,
             incoming: false,
             time,
         };
 
-        setChats(
-            chats.map((c) =>
-                c.id === activeId
-                    ? {
-                        ...c,
-                        last_message: text,
-                        time,
-                        messages: [...c.messages, tinMoi],
-                    }
-                    : c,
-            ),
-        );
+        setChats((current) => current.map((chat) => chat.id === activeId
+            ? { ...chat, last_message: cleanText, time, messages: [...chat.messages, newMessage] }
+            : chat
+        ));
     };
 
-    //ghim / bo ghim chat dang chon
-    const ghimChat = () => {
-        setChats(
-            chats.map((c) =>
-                c.id === activeId ? { ...c, pinned: !c.pinned } : c,
-            ),
-        );
-    };
+    const ghimChat = () => setChats((current) => current.map((chat) =>
+        chat.id === activeId ? { ...chat, pinned: !chat.pinned } : chat
+    ));
 
-    //tat / bat thong bao chat dang chon
-    const tatThongBao = () => {
-        setChats(
-            chats.map((c) =>
-                c.id === activeId ? { ...c, muted: !c.muted } : c,
-            ),
-        );
-    };
+    const tatThongBao = () => setChats((current) => current.map((chat) =>
+        chat.id === activeId ? { ...chat, muted: !chat.muted } : chat
+    ));
 
-    //xoa chat dang chon, chuyen sang chat dau tien con lai
     const xoaChat = () => {
-        const conLai = chats.filter((c) => c.id !== activeId);
-        setChats(conLai);
-        setActiveId(conLai[0]?.id ?? "");
+        setChats((current) => {
+            const remaining = current.filter((chat) => chat.id !== activeId);
+            setActiveId(remaining[0]?.id ?? "");
+            return remaining;
+        });
         setShowInfo(false);
     };
 
     return (
         <div className="general-app">
-            <ChatList
-                chats={chats}
-                activeId={activeId}
-                onSelect={chonChat}
-            />
-
+            <ChatList chats={chats} activeId={activeId} onSelect={chonChat} />
             <div className="conversation-wrap">
                 {isLoading ? (
-                    <div className="conversation-empty">
-                        Đang tải cuộc trò chuyện...
-                    </div>
+                    <div className="conversation-empty">Đang tải cuộc trò chuyện...</div>
                 ) : loadError ? (
                     <div className="conversation-empty">{loadError}</div>
                 ) : active ? (
                     <Conversation
                         chat={active}
                         onSend={guiTin}
-                        onToggleInfo={() => setShowInfo(!showInfo)}
+                        onToggleInfo={() => setShowInfo((value) => !value)}
                         infoOpen={showInfo}
                     />
                 ) : (
-                    <div className="conversation-empty">
-                        Chưa có cuộc trò chuyện nào.
-                    </div>
+                    <div className="conversation-empty">Chưa có cuộc trò chuyện nào.</div>
                 )}
             </div>
-
             {active && showInfo && (
                 <ConversationInfo
                     chat={active}

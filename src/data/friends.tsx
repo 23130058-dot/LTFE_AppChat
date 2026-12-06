@@ -25,4 +25,12 @@ export const friends: Friend[] = [
         avatar_url: "https://i.pravatar.cc/100?img=8",
         online: true,
     },
+    {
+        id: "4",
+        chatId: "4",
+        name: "Huy Tran",
+        username: "nvgiang03",
+        avatar_url: "https://i.pravatar.cc/100?img=4",
+        online: true,
+    },
 ];

@@ -27,7 +27,10 @@ function FriendsPage() {
     );
 
     const handleOpenFriend = (friend: Friend) => {
-        setNotice(`Bạn đã chọn nhắn tin với ${friend.name}.`);
+        setNotice("");
+        navigate("/app", {
+            state: { selectedFriend: friend },
+        });
     };
 
     const handleOpenGroup = (group: ChatGroup) => {
