@@ -22,4 +22,5 @@ export interface Chat{
     muted?: boolean;
     messages: Message[];
     chatType?: 0 | 1;
+    lastActivityAt?: number;
 }
