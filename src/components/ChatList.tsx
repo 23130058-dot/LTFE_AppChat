@@ -11,11 +11,28 @@ interface Props {
 
 //danh sach hien thi cac chatElement, moi chat element co the la friend hay la group nam trong list.
 
+function getChatTimestamp(chat: Chat): number {
+    if (chat.lastActivityAt) return chat.lastActivityAt;
+
+    const time = chat.time.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+    if (!time) return 0;
+
+    const date = new Date();
+    date.setHours(Number(time[1]), Number(time[2]), Number(time[3] || 0), 0);
+    return date.getTime();
+}
+
 const ChatList = ({ chats, activeId, onSelect }: Props) => {
     const [keyword, setKeyword] = useState("");
 
-    //loc theo ten
-    const list = chats.filter((c) => c.name.toLowerCase().includes(keyword.toLowerCase()));
+    // Lọc theo tên, sau đó đưa cuộc trò chuyện có hoạt động mới nhất lên trước.
+    const list = chats
+        .filter((chat) => chat.name.toLowerCase().includes(keyword.trim().toLowerCase()))
+        .sort((a, b) => {
+            const timeA = getChatTimestamp(a);
+            const timeB = getChatTimestamp(b);
+            return timeB - timeA;
+        });
     return (
         <aside className="chat-list">
             <h2 className="chat-list-title">Chats</h2>

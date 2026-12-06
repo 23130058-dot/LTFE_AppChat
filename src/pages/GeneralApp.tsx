@@ -13,6 +13,23 @@ import "../styles/general-app.scss";
 type AppLocationState = { selectedFriend?: Friend };
 type SavedChatState = { chats: Chat[]; activeId: string };
 
+function getActivityTimestamp(value?: string): number {
+    if (!value) return 0;
+
+    // Hỗ trợ cả chuỗi ISO và định dạng ngày giờ thường do API trả về.
+    const timestamp = Date.parse(value);
+    if (Number.isFinite(timestamp)) return timestamp;
+
+    const timeOnly = value.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+    if (timeOnly) {
+        const now = new Date();
+        now.setHours(Number(timeOnly[1]), Number(timeOnly[2]), Number(timeOnly[3] || 0), 0);
+        return now.getTime();
+    }
+
+    return 0;
+}
+
 function getChatStorageKey(): string {
     const user = getCurrentUser() || "guest";
     return `appchat:conversations:${user.trim().toLowerCase()}`;
@@ -90,6 +107,7 @@ const GeneralApp = () => {
                             : "https://i.pravatar.cc/100?img=1"),
                         last_message: previous?.last_message || "",
                         time: item.actionTime || previous?.time || "",
+                        lastActivityAt: getActivityTimestamp(item.actionTime) || previous?.lastActivityAt || 0,
                         unread: previous?.unread || 0,
                         online: previous?.online || false,
                         pinned: previous?.pinned,
@@ -181,7 +199,7 @@ const GeneralApp = () => {
         };
 
         setChats((current) => current.map((chat) => chat.id === activeId
-            ? { ...chat, last_message: cleanText, time, messages: [...chat.messages, newMessage] }
+            ? { ...chat, last_message: cleanText, time, lastActivityAt: Date.now(), messages: [...chat.messages, newMessage] }
             : chat
         ));
     };
