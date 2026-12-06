@@ -19,7 +19,9 @@ export type AuthEvent =
 
 let socket: WebSocket | null = null;
 let manualClose = false;
+let authenticated = false;
 let authQueue: Promise<unknown> = Promise.resolve();
+let reloginPromise: Promise<SocketResponse> | null = null;
 
 const messageListeners = new Set<SocketListener>();
 const openListeners = new Set<() => void>();
@@ -36,6 +38,7 @@ export function connect(): WebSocket {
     }
 
     manualClose = false;
+    authenticated = false;
     const currentSocket = new WebSocket(SOCKET_URL);
     socket = currentSocket;
 
@@ -69,6 +72,7 @@ export function connect(): WebSocket {
         if (socket !== currentSocket) return;
 
         socket = null;
+        authenticated = false;
         if (!manualClose) {
             window.setTimeout(() => connect(), 5000);
         }
@@ -80,8 +84,14 @@ export function connect(): WebSocket {
 /** Đóng kết nối khi người dùng chủ động đăng xuất hoặc rời ứng dụng. */
 export function disconnect(): void {
     manualClose = true;
+    authenticated = false;
     socket?.close();
     socket = null;
+}
+
+/** Cho biết socket hiện tại đã xác thực trong phiên kết nối này hay chưa. */
+export function isSocketAuthenticated(): boolean {
+    return authenticated && socket?.readyState === WebSocket.OPEN;
 }
 
 /** Gửi dữ liệu thông thường qua kết nối WebSocket dùng chung. */
@@ -220,7 +230,32 @@ export function requestAuth(
     event: AuthEvent,
     data: Record<string, unknown>,
 ): Promise<SocketResponse> {
-    const request = authQueue.then(() => sendAuthRequest(event, data));
+    const request = authQueue.then(async () => {
+        const response = await sendAuthRequest(event, data);
+        if (event === "LOGIN" || event === "RE_LOGIN") {
+            authenticated = true;
+        }
+        return response;
+    });
     authQueue = request.catch(() => undefined);
     return request;
 }
+
+/** Đảm bảo socket đã đăng nhập; gộp các lần gọi đồng thời (React StrictMode). */
+export function ensureSocketAuthenticated(
+    user: string,
+    code: string,
+): Promise<SocketResponse> {
+    if (isSocketAuthenticated()) {
+        return Promise.resolve({ status: "success", event: "RE_LOGIN" });
+    }
+
+    if (reloginPromise) return reloginPromise;
+
+    reloginPromise = requestAuth("RE_LOGIN", { user, code }).finally(() => {
+        reloginPromise = null;
+    });
+
+    return reloginPromise;
+}
+
