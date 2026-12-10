@@ -19,6 +19,7 @@ export interface Chat{
     unread: number;
     online: boolean;
     pinned?: boolean;
+    chatTarget?: string;
     muted?: boolean;
     messages: Message[];
     chatType?: 0 | 1;
