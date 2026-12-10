@@ -1,17 +1,35 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import type { Chat } from "../types/chat";
+import type { Chat, Message } from "../types/chat";
 import type { Friend } from "../types/friend";
 import ChatList from "../components/ChatList";
 import Conversation from "../components/Conversation";
 import ConversationInfo from "../components/Conversation/ConversationInfo.tsx";
-import {getChatHistory, getUserList, sendChat } from "../services/useChatApi";
-import { ensureSocketAuthenticated } from "../services/appChatSocket";
+import {
+    getChatHistory,
+    getUserList,
+    sendChat,
+} from "../services/useChatApi";
+import {
+    ensureSocketAuthenticated,
+    onMessage,
+} from "../services/appChatSocket";
 import { getCurrentUser, getLoginCode } from "../services/profileStorage";
 import "../styles/general-app.scss";
 
 type AppLocationState = { selectedFriend?: Friend };
 type SavedChatState = { chats: Chat[]; activeId: string };
+
+type SendChatSocketResponse = {
+    status?: string;
+    event?: string;
+    data?: {
+        name?: string;
+        to?: string;
+        mes?: string;
+        type?: number;
+    };
+};
 
 function getActivityTimestamp(value?: string): number {
     if (!value) return 0;
@@ -251,6 +269,9 @@ const GeneralApp = () => {
         if (!selectedChat) return;
 
         let cancelled = false;
+        const startingMessageIds = new Set(
+            selectedChat.messages.map((message) => message.id),
+        );
 
         const loadHistory = async () => {
             setHistoryLoading(true);
@@ -276,7 +297,7 @@ const GeneralApp = () => {
 
                 const currentUser = user.trim().toLowerCase();
 
-                const messages = history.chatMess.map((item) => {
+                const messages: Message[] = history.chatMess.map((item) => {
                     const date = new Date(
                         item.createAt.replace(" ", "T"),
                     );
@@ -296,21 +317,35 @@ const GeneralApp = () => {
                     };
                 });
 
-                const latestMessage = messages[messages.length - 1];
+                const historyMessageIds = new Set(
+                    messages.map((message) => message.id),
+                );
 
                 setChats((current) =>
-                    current.map((chat) =>
-                        chat.id === selectedChat.id
-                            ? {
-                                ...chat,
-                                messages,
-                                last_message:
-                                    latestMessage?.text ??
-                                    chat.last_message,
-                                time: latestMessage?.time ?? chat.time,
-                            }
-                            : chat,
-                    ),
+                    current.map((chat) => {
+                        if (chat.id !== selectedChat.id) return chat;
+
+                        // Giữ lại tin mới đến trong lúc API đang tải lịch sử.
+                        const arrivedWhileLoading = chat.messages.filter(
+                            (message) =>
+                                !startingMessageIds.has(message.id) &&
+                                !historyMessageIds.has(message.id),
+                        );
+                        const mergedMessages = [
+                            ...messages,
+                            ...arrivedWhileLoading,
+                        ];
+                        const latestMessage =
+                            mergedMessages[mergedMessages.length - 1];
+
+                        return {
+                            ...chat,
+                            messages: mergedMessages,
+                            last_message:
+                                latestMessage?.text ?? chat.last_message,
+                            time: latestMessage?.time ?? chat.time,
+                        };
+                    }),
                 );
             } catch (error) {
                 if (!cancelled) {
@@ -331,6 +366,127 @@ const GeneralApp = () => {
             cancelled = true;
         };
     }, [activeId, hasLoaded]);
+
+    // Nhận tin nhắn mới được máy chủ gửi qua WebSocket.
+    useEffect(() => {
+        const unsubscribe = onMessage((message) => {
+            if (!message || typeof message !== "object") return;
+
+            const response = message as SendChatSocketResponse;
+
+            if (
+                response.event !== "SEND_CHAT" ||
+                response.status?.toLowerCase() !== "success"
+            ) {
+                return;
+            }
+
+            const data = response.data;
+
+            if (
+                !data ||
+                typeof data.name !== "string" ||
+                typeof data.to !== "string" ||
+                typeof data.mes !== "string" ||
+                (data.type !== 0 && data.type !== 1)
+            ) {
+                return;
+            }
+
+            const chatType: 0 | 1 =
+                data.type === 1 ? 1 : 0;
+            const senderName = data.name.trim();
+            const recipientName = data.to.trim();
+            const messageText = data.mes;
+
+            const currentUser = getCurrentUser().trim().toLowerCase();
+            const sender = senderName.toLowerCase();
+            const recipient = recipientName.toLowerCase();
+
+            // Tin mình gửi đã được guiTin thêm vào giao diện sau khi gửi thành công.
+            if (!currentUser || sender === currentUser) return;
+
+            // Tin nhắn 1-1 phải được gửi đến tài khoản đang đăng nhập.
+            if (chatType === 0 && recipient !== currentUser) return;
+
+            const target =
+                chatType === 1 ? recipientName : senderName;
+            const normalizedTarget = target.toLowerCase();
+
+            if (!normalizedTarget) return;
+
+            const now = new Date();
+            const time = now.toLocaleTimeString("vi-VN", {
+                hour: "2-digit",
+                minute: "2-digit",
+            });
+            const timestamp = now.getTime();
+
+            const incomingMessage: Message = {
+                id: `ws-${timestamp}-${Math.random().toString(36).slice(2, 8)}`,
+                text: messageText,
+                incoming: true,
+                time,
+            };
+
+            setChats((current) => {
+                const matchingChat = current.find(
+                    (chat) =>
+                        chat.chatType === chatType &&
+                        [chat.chatTarget, chat.name].some(
+                            (value) =>
+                                value?.trim().toLowerCase() ===
+                                normalizedTarget,
+                        ),
+                );
+
+                if (matchingChat) {
+                    return current.map((chat) =>
+                        chat.id === matchingChat.id
+                            ? {
+                                ...chat,
+                                last_message: messageText,
+                                time,
+                                lastActivityAt: timestamp,
+                                unread:
+                                    chat.id === activeId
+                                        ? 0
+                                        : chat.unread + 1,
+                                messages: [
+                                    ...chat.messages,
+                                    incomingMessage,
+                                ],
+                            }
+                            : chat,
+                    );
+                }
+
+                const newChatId = `${chatType}-${target}`;
+                const isActive = newChatId === activeId;
+
+                const newChat: Chat = {
+                    id: newChatId,
+                    chatType,
+                    chatTarget: target,
+                    name: target,
+                    avatar_url:
+                        chatType === 1
+                            ? "https://i.pravatar.cc/100?img=15"
+                            : "https://i.pravatar.cc/100?img=1",
+                    last_message: messageText,
+                    time,
+                    lastActivityAt: timestamp,
+                    unread: isActive ? 0 : 1,
+                    online: false,
+                    messages: [incomingMessage],
+                };
+
+                return [newChat, ...current];
+            });
+        });
+
+        return unsubscribe;
+    }, [activeId]);
 
     const active = chats.find((chat) => chat.id === activeId);
 
@@ -360,7 +516,7 @@ const GeneralApp = () => {
                 minute: "2-digit",
             });
 
-            const newMessage = {
+            const newMessage: Message = {
                 id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
                 text: cleanText,
                 incoming: false,
