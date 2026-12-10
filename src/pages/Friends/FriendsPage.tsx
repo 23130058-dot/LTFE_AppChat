@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { friends } from "../../data/friends";
 import { groups } from "../../data/groups";
 import type { Friend } from "../../types/friend";
@@ -6,8 +7,8 @@ import type { ChatGroup } from "../../types/group";
 import FriendSearch from "../../components/Friends/FriendSearch";
 import FriendsList from "../../components/Friends/FriendList";
 import GroupList from "../../components/Groups/GroupList";
+import { checkUserOnline } from "../../services/useChatApi";
 import "../../styles/friends-page.scss";
-import { useNavigate } from "react-router-dom";
 
 type ActiveTab = "friends" | "groups";
 
@@ -17,10 +18,59 @@ function FriendsPage() {
     const [activeTab, setActiveTab] = useState<ActiveTab>("friends");
     const [searchText, setSearchText] = useState("");
     const [notice, setNotice] = useState("");
+    const [onlineByUsername, setOnlineByUsername] = useState<
+        Record<string, boolean>
+    >({});
+    const [onlineError, setOnlineError] = useState("");
+    const navigate = useNavigate();
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const loadOnlineStatuses = async () => {
+            const results = await Promise.allSettled(
+                friends.map(async (friend) => ({
+                    username: friend.username,
+                    online: await checkUserOnline(friend.username),
+                })),
+            );
+
+            if (cancelled) return;
+
+            const statuses: Record<string, boolean> = {};
+            let hasError = false;
+
+            results.forEach((result) => {
+                if (result.status === "fulfilled") {
+                    statuses[result.value.username] = result.value.online;
+                } else {
+                    hasError = true;
+                }
+            });
+
+            setOnlineByUsername(statuses);
+            setOnlineError(
+                hasError
+                    ? "Không tải được trạng thái của một số bạn bè từ máy chủ."
+                    : "",
+            );
+        };
+
+        void loadOnlineStatuses();
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    const friendsWithStatus = friends.map((friend) => ({
+        ...friend,
+        online: onlineByUsername[friend.username] ?? friend.online,
+    }));
 
     const normalizedSearch = searchText.trim().toLowerCase();
 
-    const filteredFriends = friends.filter((friend) =>
+    const filteredFriends = friendsWithStatus.filter((friend) =>
         `${friend.name} ${friend.username}`
             .toLowerCase()
             .includes(normalizedSearch)
@@ -42,7 +92,6 @@ function FriendsPage() {
         setActiveTab(tab);
         setNotice("");
     };
-    const navigate = useNavigate();
 
     return (
         <section className="friends-page">
@@ -99,6 +148,12 @@ function FriendsPage() {
                     role="tabpanel"
                     aria-labelledby="friends-tab"
                 >
+                    {onlineError && (
+                        <p className="friends-page__notice" role="status">
+                            {onlineError}
+                        </p>
+                    )}
+
                     <FriendSearch
                         value={searchText}
                         onChange={setSearchText}

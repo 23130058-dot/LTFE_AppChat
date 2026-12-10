@@ -37,8 +37,22 @@ function requestCheckOnline(user: string, timeoutMs: number): Promise<boolean> {
 //Phan hoi cua server khong kem ten user, nen phai gui lan luot tung yeu cau (xep hang) de khong bi nham ket qua cua nguoi nay sang nguoi kia.
 let queue: Promise<unknown> = Promise.resolve();
 
-export function checkUserOnline(user: string, timeoutMs = 5000): Promise<boolean> {
-    const result = queue.then(() => requestCheckOnline(user, timeoutMs));
+export function checkUserOnline(
+    user: string,
+    timeoutMs = 5000,
+): Promise<boolean> {
+    const result = queue.then(async () => {
+        const currentUser = getCurrentUser();
+        const code = getLoginCode();
+
+        if (!currentUser || !code) {
+            throw new Error("Bạn cần đăng nhập để kiểm tra trạng thái online.");
+        }
+
+        await ensureSocketAuthenticated(currentUser, code);
+        return requestCheckOnline(user.trim(), timeoutMs);
+    });
+
     queue = result.catch(() => undefined);
     return result;
 }
