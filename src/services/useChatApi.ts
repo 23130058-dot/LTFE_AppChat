@@ -1,4 +1,7 @@
-import { onMessage, send } from "./appChatSocket.ts";
+import {
+    ensureSocketAuthenticated, onMessage, send,
+} from "./appChatSocket";
+import { getCurrentUser, getLoginCode } from "./profileStorage";
 
 //Cac ham goi API cua sv chat:
 const REQUEST_EVENT = "CHAT_CHECK_USER_ONLINE";
@@ -191,6 +194,105 @@ export function getChatHistory(
     );
 
     historyQueue = request.catch(() => undefined);
+
+    return request;
+}
+type SendChatType = "people" | "room";
+
+interface SendChatResponse {
+    status?: string;
+    event?: string;
+    data?: {
+        name?: string;
+        to?: string;
+        mes?: string;
+        type?: number;
+    };
+    mes?: string;
+}
+
+let sendChatQueue: Promise<unknown> = Promise.resolve();
+
+function requestSendChat(
+    type: SendChatType,
+    to: string,
+    messageText: string,
+    timeoutMs: number,
+): Promise<void> {
+    return new Promise((resolve, reject) => {
+        const currentUser = getCurrentUser().trim().toLowerCase();
+        const expectedType = type === "room" ? 1 : 0;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+
+        const unsubscribe = onMessage((message) => {
+            const response = message as Partial<SendChatResponse>;
+
+            if (response.event !== "SEND_CHAT") return;
+
+            if (response.status === "error") {
+                if (timer) clearTimeout(timer);
+                unsubscribe();
+                reject(new Error(response.mes || "Gửi tin nhắn thất bại."));
+                return;
+            }
+
+            const data = response.data;
+
+            // Bỏ qua tin broadcast của người gửi khác.
+            if (
+                response.status !== "success" ||
+                data?.name?.trim().toLowerCase() !== currentUser ||
+                data.to !== to ||
+                data.mes !== messageText ||
+                data.type !== expectedType
+            ) {
+                return;
+            }
+
+            if (timer) clearTimeout(timer);
+            unsubscribe();
+            resolve();
+        });
+
+        timer = setTimeout(() => {
+            unsubscribe();
+            reject(new Error("Hết thời gian chờ phản hồi gửi tin nhắn."));
+        }, timeoutMs);
+
+        send({
+            action: "onchat",
+            data: {
+                event: "SEND_CHAT",
+                data: {
+                    type,
+                    to,
+                    mes: messageText,
+                },
+            },
+        });
+    });
+}
+
+export function sendChat(
+    type: SendChatType,
+    to: string,
+    messageText: string,
+    timeoutMs = 10000,
+): Promise<void> {
+    const request = sendChatQueue.then(async () => {
+        const user = getCurrentUser();
+        const code = getLoginCode();
+
+        if (!user || !code) {
+            throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+        }
+
+        await ensureSocketAuthenticated(user, code);
+
+        return requestSendChat(type, to, messageText, timeoutMs);
+    });
+
+    sendChatQueue = request.catch(() => undefined);
 
     return request;
 }
