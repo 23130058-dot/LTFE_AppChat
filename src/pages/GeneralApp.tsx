@@ -5,7 +5,7 @@ import type { Friend } from "../types/friend";
 import ChatList from "../components/ChatList";
 import Conversation from "../components/Conversation";
 import ConversationInfo from "../components/Conversation/ConversationInfo.tsx";
-import { getUserList } from "../services/useChatApi";
+import { getChatHistory, getUserList } from "../services/useChatApi";
 import { ensureSocketAuthenticated } from "../services/appChatSocket";
 import { getCurrentUser, getLoginCode } from "../services/profileStorage";
 import "../styles/general-app.scss";
@@ -61,6 +61,8 @@ const GeneralApp = () => {
     const [isLoading, setIsLoading] = useState(initialSaved.chats.length === 0);
     const [loadError, setLoadError] = useState("");
     const [hasLoaded, setHasLoaded] = useState(initialSaved.chats.length > 0);
+    const [historyLoading, setHistoryLoading] = useState(false);
+    const [historyError, setHistoryError] = useState("");
     const location = useLocation();
     const navigate = useNavigate();
 
@@ -128,17 +130,17 @@ const GeneralApp = () => {
                     const friendName = selectedFriend.name.trim().toLowerCase();
                     const friendUsername = selectedFriend.username.trim().toLowerCase();
                     let selectedChat = mergedChats.find((chat) =>
-                            chat.chatType === 1 && (
+                            chat.chatType === 0 && (
                                 chat.name.trim().toLowerCase() === friendName ||
                                 chat.name.trim().toLowerCase() === friendUsername ||
-                                chat.id === `1-${selectedFriend.chatId}`
+                                chat.id === `0-${selectedFriend.chatId}`
                             )
                     );
 
                     if (!selectedChat) {
                         selectedChat = {
-                            id: `1-${selectedFriend.chatId || selectedFriend.name}`,
-                            chatType: 1,
+                            id: `0-${selectedFriend.chatId || selectedFriend.username}`,
+                            chatType: 0,
                             name: selectedFriend.name,
                             avatar_url: selectedFriend.avatar_url,
                             last_message: "",
@@ -173,6 +175,84 @@ const GeneralApp = () => {
         void loadChats();
         return () => { cancelled = true; };
     }, []);
+
+    useEffect(() => {
+        if (!hasLoaded || !activeId) return;
+
+        const selectedChat = chats.find((chat) => chat.id === activeId);
+        if (!selectedChat) return;
+
+        let cancelled = false;
+
+        const loadHistory = async () => {
+            setHistoryLoading(true);
+            setHistoryError("");
+
+            try {
+                const user = getCurrentUser();
+                const code = getLoginCode();
+
+                if (!user || !code) {
+                    throw new Error("Phiên đăng nhập đã hết hạn.");
+                }
+
+                await ensureSocketAuthenticated(user, code);
+
+                const history = await getChatHistory(selectedChat.name, 1, 10000);
+                if (cancelled) return;
+
+                const currentUser = user.trim().toLowerCase();
+
+                const messages = history.chatMess.map((item) => {
+                    const date = new Date(item.createAt.replace(" ", "T"));
+                    const time = Number.isNaN(date.getTime())
+                        ? item.createAt
+                        : date.toLocaleTimeString("vi-VN", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                        });
+
+                    return {
+                        id: String(item.id),
+                        text: item.mes,
+                        incoming: item.name.trim().toLowerCase() !== currentUser,
+                        time,
+                    };
+                });
+
+                const latestMessage = messages[messages.length - 1];
+
+                setChats((current) =>
+                    current.map((chat) =>
+                        chat.id === selectedChat.id
+                            ? {
+                                ...chat,
+                                messages,
+                                last_message: latestMessage?.text ?? chat.last_message,
+                                time: latestMessage?.time ?? chat.time,
+                            }
+                            : chat,
+                    ),
+                );
+            } catch (error) {
+                if (!cancelled) {
+                    setHistoryError(
+                        error instanceof Error
+                            ? error.message
+                            : "Không tải được lịch sử tin nhắn.",
+                    );
+                }
+            } finally {
+                if (!cancelled) setHistoryLoading(false);
+            }
+        };
+
+        void loadHistory();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [activeId, hasLoaded]);
 
     const active = chats.find((chat) => chat.id === activeId);
 
@@ -229,6 +309,10 @@ const GeneralApp = () => {
                     <div className="conversation-empty">Đang tải cuộc trò chuyện...</div>
                 ) : loadError ? (
                     <div className="conversation-empty">{loadError}</div>
+                ) : active && historyLoading && active.messages.length === 0 ? (
+                    <div className="conversation-empty">Đang tải tin nhắn...</div>
+                ) : active && historyError && active.messages.length === 0 ? (
+                    <div className="conversation-empty">{historyError}</div>
                 ) : active ? (
                     <Conversation
                         chat={active}
