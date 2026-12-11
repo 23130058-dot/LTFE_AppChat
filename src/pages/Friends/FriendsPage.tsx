@@ -10,6 +10,7 @@ import FriendsList from "../../components/Friends/FriendList";
 import GroupList from "../../components/Groups/GroupList";
 import {
     checkUserOnline,
+    createRoom,
     joinRoom,
 } from "../../services/useChatApi";
 import "../../styles/friends-page.scss";
@@ -30,6 +31,10 @@ function FriendsPage() {
     const [isJoiningRoom, setIsJoiningRoom] = useState(false);
     const [joinRoomError, setJoinRoomError] = useState("");
     const [joinedRoomName, setJoinedRoomName] = useState("");
+    const [newRoomName, setNewRoomName] = useState("");
+    const [isCreatingRoom, setIsCreatingRoom] = useState(false);
+    const [createRoomError, setCreateRoomError] = useState("");
+    const [createdRoomName, setCreatedRoomName] = useState("");
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -105,6 +110,8 @@ function FriendsPage() {
         setIsJoiningRoom(true);
         setJoinRoomError("");
         setJoinedRoomName("");
+        setCreateRoomError("");
+        setCreatedRoomName("");
 
         try {
             await joinRoom(normalizedRoomName);
@@ -121,10 +128,38 @@ function FriendsPage() {
         }
     };
 
+    const handleCreateRoom = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+
+        const normalizedRoomName = newRoomName.trim();
+        if (!normalizedRoomName) return;
+
+        setIsCreatingRoom(true);
+        setCreateRoomError("");
+        setCreatedRoomName("");
+        setJoinRoomError("");
+        setJoinedRoomName("");
+
+        try {
+            await createRoom(normalizedRoomName);
+            setCreatedRoomName(normalizedRoomName);
+            setNewRoomName("");
+        } catch (error) {
+            setCreateRoomError(
+                error instanceof Error
+                    ? error.message
+                    : "Không thể tạo phòng.",
+            );
+        } finally {
+            setIsCreatingRoom(false);
+        }
+    };
+
     const selectTab = (tab: ActiveTab) => {
         setActiveTab(tab);
         setNotice("");
         setJoinRoomError("");
+        setCreateRoomError("");
     };
 
     return (
@@ -260,6 +295,61 @@ function FriendsPage() {
                             }
                         >
                             Đã tham gia phòng “{joinedRoomName}”.
+                        </Alert>
+                    )}
+
+                    <h3>Tạo phòng chat</h3>
+
+                    <Stack
+                        component="form"
+                        direction={{ xs: "column", sm: "row" }}
+                        spacing={2}
+                        onSubmit={handleCreateRoom}
+                        sx={{ mb: 2 }}
+                    >
+                        <TextField
+                            fullWidth
+                            label="Tên phòng mới"
+                            placeholder="Nhập tên phòng muốn tạo"
+                            value={newRoomName}
+                            onChange={(event) =>
+                                setNewRoomName(event.target.value)
+                            }
+                            required
+                        />
+
+                        <Button
+                            type="submit"
+                            variant="contained"
+                            disabled={isCreatingRoom}
+                        >
+                            {isCreatingRoom
+                                ? "Đang tạo..."
+                                : "Tạo phòng"}
+                        </Button>
+                    </Stack>
+
+                    {createRoomError && (
+                        <Alert severity="error" sx={{ mb: 2 }}>
+                            {createRoomError}
+                        </Alert>
+                    )}
+
+                    {createdRoomName && (
+                        <Alert
+                            severity="success"
+                            sx={{ mb: 2 }}
+                            action={
+                                <Button
+                                    color="inherit"
+                                    size="small"
+                                    onClick={() => navigate("/app")}
+                                >
+                                    Mở chat
+                                </Button>
+                            }
+                        >
+                            Đã tạo phòng “{createdRoomName}”.
                         </Alert>
                     )}
 

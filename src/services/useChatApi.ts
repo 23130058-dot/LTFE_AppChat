@@ -302,6 +302,94 @@ export function joinRoom(
     return request;
 }
 
+interface CreateRoomResponse {
+    status?: string;
+    event?: string;
+    data?: {
+        name?: string;
+    };
+    mes?: string;
+}
+
+let createRoomQueue: Promise<unknown> = Promise.resolve();
+
+function requestCreateRoom(
+    name: string,
+    timeoutMs: number,
+): Promise<void> {
+    return new Promise((resolve, reject) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+
+        const unsubscribe = onMessage((message) => {
+            if (!message || typeof message !== "object") return;
+
+            const response = message as Partial<CreateRoomResponse>;
+
+            if (response.event !== "CREATE_ROOM") return;
+
+            if (
+                response.data?.name &&
+                response.data.name.trim().toLowerCase() !== name.toLowerCase()
+            ) {
+                return;
+            }
+
+            if (timer) clearTimeout(timer);
+            unsubscribe();
+
+            if (response.status === "success") {
+                resolve();
+            } else {
+                reject(
+                    new Error(response.mes || "Không thể tạo phòng."),
+                );
+            }
+        });
+
+        timer = setTimeout(() => {
+            unsubscribe();
+            reject(new Error("Hết thời gian chờ tạo phòng."));
+        }, timeoutMs);
+
+        send({
+            action: "onchat",
+            data: {
+                event: "CREATE_ROOM",
+                data: {
+                    name,
+                },
+            },
+        });
+    });
+}
+
+export function createRoom(
+    name: string,
+    timeoutMs = 10000,
+): Promise<void> {
+    const roomName = name.trim();
+
+    const request = createRoomQueue.then(async () => {
+        if (!roomName) {
+            throw new Error("Vui lòng nhập tên phòng.");
+        }
+
+        const user = getCurrentUser();
+        const code = getLoginCode();
+
+        if (!user || !code) {
+            throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+        }
+
+        await ensureSocketAuthenticated(user, code);
+        return requestCreateRoom(roomName, timeoutMs);
+    });
+
+    createRoomQueue = request.catch(() => undefined);
+
+    return request;
+}
+
 type SendChatType = "people" | "room";
 
 interface SendChatResponse {
