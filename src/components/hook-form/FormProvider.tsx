@@ -8,6 +8,6 @@ type Props<T extends FieldValues> = {
 };
 
 export default function FormProvider<T extends FieldValues>({ children, methods, onSubmit }: Props<T>) {
-    const submit: SubmitHandler<T> = (data) => { void onSubmit(data); };
+    const submit: SubmitHandler<T> = (data) => onSubmit(data);
     return <ReactHookFormProvider {...methods}><form onSubmit={methods.handleSubmit(submit)} noValidate>{children}</form></ReactHookFormProvider>;
 }

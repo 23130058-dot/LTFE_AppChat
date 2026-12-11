@@ -133,7 +133,8 @@ function sendAuthRequest(
     data: Record<string, unknown>,
 ): Promise<SocketResponse> {
     return new Promise((resolve, reject) => {
-        const currentSocket = connect();
+        connect();
+
         let completed = false;
 
         let unsubscribeMessage = () => {};
@@ -193,10 +194,9 @@ function sendAuthRequest(
         function sendRequest() {
             if (completed) return;
 
-            if (currentSocket.readyState !== WebSocket.OPEN) {
-                finish(() => reject(
-                    new Error('WebSocket chưa kết nối.')
-                ));
+            const activeSocket = connect();
+
+            if (activeSocket.readyState !== WebSocket.OPEN) {
                 return;
             }
 
@@ -210,13 +210,14 @@ function sendAuthRequest(
 
             console.log('[AppChatSocket] Sending:', payload);
 
-            currentSocket.send(JSON.stringify(payload));
+            activeSocket.send(JSON.stringify(payload));
+            unsubscribeOpen();
         }
 
         unsubscribeMessage = onMessage(handleMessage);
         unsubscribeOpen = onOpen(sendRequest);
 
-        if (currentSocket.readyState === WebSocket.OPEN) {
+        if (connect().readyState === WebSocket.OPEN) {
             sendRequest();
         }
     });
@@ -258,4 +259,3 @@ export function ensureSocketAuthenticated(
 
     return reloginPromise;
 }
-

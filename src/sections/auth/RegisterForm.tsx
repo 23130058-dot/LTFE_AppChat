@@ -103,11 +103,6 @@ export default function RegisterForm() {
             const response = await requestAuth('REGISTER', {
                 user: username,
                 pass: values.password,
-                name: values.name.trim(),
-                phone,
-                email,
-                gender: values.gender,
-                birthDate: values.birthDate,
             });
 
             // Lưu hồ sơ theo username để trang Cài đặt lấy đúng tài khoản
@@ -295,6 +290,7 @@ export default function RegisterForm() {
                         },
                     }}
                 />
+
                 <div className="register-login">
                     Đã có tài khoản?{' '}
                     <Link component={RouterLink} to="/auth/login">
@@ -302,7 +298,14 @@ export default function RegisterForm() {
                     </Link>
                 </div>
 
-                <Button fullWidth size="large" type="submit" variant="contained" disabled={isSubmitting} sx={{ mt: 0.5, py: 1.35 }}>
+                <Button
+                    fullWidth
+                    size="large"
+                    type="submit"
+                    variant="contained"
+                    disabled={isSubmitting}
+                    sx={{ mt: 0.5, py: 1.35 }}
+                >
                     {isSubmitting ? 'Đang đăng ký...' : 'Đăng ký'}
                 </Button>
             </div>
