@@ -12,6 +12,7 @@ import {
     Link,
     Warning,
     Trash,
+    SignOut,
 } from "phosphor-react";
 import type { Chat } from "../../types/chat";
 import "../../styles/conservation-info.scss";
@@ -22,6 +23,7 @@ interface Props {
     onTogglePin: () => void;
     onToggleMute: () => void;
     onDelete: () => void;
+    onLeave?: () => void;
 }
 
 //nut tron co nhan ben duoi (Biet danh, Tat thong bao, Ghim)
@@ -63,10 +65,16 @@ const InfoSection = ({ icon, title, emptyText }: SectionProps) => {
 };
 
 //bang thong tin hoi thoai (ben phai khung chat) - hien tai cho hoi thoai ca nhan
-const ConversationInfo = ({ chat, onClose, onTogglePin, onToggleMute, onDelete }: Props) => {
+const ConversationInfo = ({ chat, onClose, onTogglePin, onToggleMute, onDelete, onLeave }: Props) => {
     const handleDelete = () => {
         if (window.confirm(`Xóa cuộc trò chuyện với ${chat.name}? Hành động này không thể hoàn tác.`)) {
             onDelete();
+        }
+    };
+
+    const handleLeave = () => {
+        if (window.confirm(`Rời phòng “${chat.name}”?`)) {
+            onLeave?.();
         }
     };
 
@@ -122,6 +130,12 @@ const ConversationInfo = ({ chat, onClose, onTogglePin, onToggleMute, onDelete }
                         <Warning size={20} />
                         <span>Báo cáo</span>
                     </button>
+                    {chat.chatType === 1 && onLeave && (
+                        <button className="info-row danger" onClick={handleLeave}>
+                            <SignOut size={20} />
+                            <span>Rời phòng</span>
+                        </button>
+                    )}
                     <button className="info-row danger" onClick={handleDelete}>
                         <Trash size={20} />
                         <span>Xóa cuộc trò chuyện</span>

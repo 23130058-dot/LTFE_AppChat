@@ -2,13 +2,26 @@
 import { useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
-import {faComments, faMessage, faUserGroup, faGear, faSun, faMoon} from "@fortawesome/free-solid-svg-icons";
+import {faComments, faMessage, faUserGroup, faGear, faSun, faMoon, faRightFromBracket} from "@fortawesome/free-solid-svg-icons";
 
 import "./Sidebar.scss";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
+import { logout } from "../../../services/useChatApi";
 
 function Sidebar() {
     const [isDarkMode, setIsDarkMode] = useState(false);
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const navigate = useNavigate();
+
+    //Dang xuat: Gửi request LOGOUT tới sv, xoá phiên đăng nhập hiện tại và trở về trang đăng nhập
+    const handleLogout = async () => {
+        if (isLoggingOut) return;
+        if (!window.confirm("Bạn có muốn đăng xuất?")) return;
+
+        setIsLoggingOut(true);
+        await logout();
+        navigate("/auth/login", { replace: true });
+    };
 
     return (
         <aside className="sidebar">
@@ -74,6 +87,17 @@ function Sidebar() {
                     </span>
 
                     <span className="sidebar__theme-thumb"></span>
+                </button>
+
+                {/* Logout */}
+                <button
+                    className="sidebar__nav-item"
+                    onClick={handleLogout}
+                    disabled={isLoggingOut}
+                    title="Đăng xuất"
+                    aria-label="Đăng xuất"
+                >
+                    <FontAwesomeIcon icon={faRightFromBracket} />
                 </button>
 
                 {/* User Avatar */}

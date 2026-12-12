@@ -61,7 +61,7 @@ const ChatList = ({ chats, activeId, onSelect }: Props) => {
             <div className="search">
                 <MagnifyingGlass color="#FF7A00" />
                 <input
-                    placeholder="Tim kiem..."
+                    placeholder="Tìm kiếm đoạn chat..."
                     value={keyword}
                     onChange={(event) => setKeyword(event.target.value)}
                 />
