@@ -22,14 +22,34 @@ export type AuthEvent =
 let socket: WebSocket | null = null;
 let manualClose = false;
 let authenticated = false;
+let authenticatedUser = "";
 let authQueue: Promise<unknown> = Promise.resolve();
-let reloginPromise: Promise<SocketResponse> | null = null;
+let reloginAttempt: {
+    user: string;
+    code: string;
+    promise: Promise<SocketResponse>;
+} | null = null;
 // Đã từng đăng nhập trong phiên này: nếu socket rớt rồi tự nối lại thì phải RE_LOGIN lại.
 let hasSession = false;
 
 const messageListeners = new Set<SocketListener>();
 const openListeners = new Set<() => void>();
 const pendingMessages: string[] = [];
+
+function normalizeUsername(username: string): string {
+    return username.trim().toLowerCase();
+}
+
+function flushPendingMessages(): void {
+    if (!isSocketAuthenticated() || !socket) return;
+
+    while (
+        pendingMessages.length > 0 &&
+        socket.readyState === WebSocket.OPEN
+        ) {
+        socket.send(pendingMessages.shift()!);
+    }
+}
 
 /** Tạo hoặc lấy kết nối WebSocket dùng chung của ứng dụng. */
 export function connect(): WebSocket {
@@ -43,15 +63,13 @@ export function connect(): WebSocket {
 
     manualClose = false;
     authenticated = false;
+    authenticatedUser = "";
+
     const currentSocket = new WebSocket(SOCKET_URL);
     socket = currentSocket;
 
     currentSocket.onopen = () => {
         console.log('Đã kết nối AppChatSocket');
-
-        while (pendingMessages.length > 0 && currentSocket.readyState === WebSocket.OPEN) {
-            currentSocket.send(pendingMessages.shift()!);
-        }
 
         openListeners.forEach((listener) => listener());
 
@@ -61,9 +79,13 @@ export function connect(): WebSocket {
             const code = getLoginCode();
 
             if (user && code) {
-                ensureSocketAuthenticated(user, code).catch((error) => {
-                    console.warn('Không đăng nhập lại được sau khi nối lại:', error);
-                });
+                ensureSocketAuthenticated(user, code)
+                    .then(() => flushPendingMessages())
+                    .catch((error) => {
+                        console.warn('Không đăng nhập lại được sau khi nối lại:', error);
+                    });
+            } else {
+                pendingMessages.length = 0;
             }
         }
     };
@@ -89,6 +111,8 @@ export function connect(): WebSocket {
 
         socket = null;
         authenticated = false;
+        authenticatedUser = "";
+
         if (!manualClose) {
             window.setTimeout(() => connect(), 5000);
         }
@@ -101,14 +125,23 @@ export function connect(): WebSocket {
 export function disconnect(): void {
     manualClose = true;
     authenticated = false;
+    authenticatedUser = "";
     hasSession = false;
+    reloginAttempt = null;
+    pendingMessages.length = 0;
     socket?.close();
     socket = null;
 }
 
 /** Cho biết socket hiện tại đã xác thực trong phiên kết nối này hay chưa. */
-export function isSocketAuthenticated(): boolean {
-    return authenticated && socket?.readyState === WebSocket.OPEN;
+export function isSocketAuthenticated(user?: string): boolean {
+    if (!authenticated || socket?.readyState !== WebSocket.OPEN) {
+        return false;
+    }
+
+    if (!user) return true;
+
+    return authenticatedUser === normalizeUsername(user);
 }
 
 /** Gửi dữ liệu thông thường qua kết nối WebSocket dùng chung. */
@@ -116,7 +149,10 @@ export function send(payload: unknown): void {
     const message = JSON.stringify(payload);
     const currentSocket = connect();
 
-    if (currentSocket.readyState === WebSocket.OPEN) {
+    if (
+        currentSocket.readyState === WebSocket.OPEN &&
+        isSocketAuthenticated()
+    ) {
         currentSocket.send(message);
     } else {
         pendingMessages.push(message);
@@ -143,7 +179,6 @@ function getResponseMessage(response: SocketResponse, event: AuthEvent): string 
         `${event} thất bại. Vui lòng thử lại.`
     );
 }
-
 
 function sendAuthRequest(
     event: AuthEvent,
@@ -176,19 +211,16 @@ function sendAuthRequest(
             callback();
         }
 
-
         function handleMessage(message: unknown) {
             console.log('[AppChatSocket] Received:', message);
 
             if (!message || typeof message !== 'object') return;
 
             const raw = message as SocketResponse;
-
-            // Đọc status và event ở cấp ngoài cùng.
             const status = raw.status?.toLowerCase();
             const responseEvent = raw.event;
 
-            if (responseEvent && responseEvent !== event) return;
+            if (responseEvent !== event) return;
 
             if (!status) {
                 console.warn('Phản hồi không có status hợp lệ:', message);
@@ -206,7 +238,6 @@ function sendAuthRequest(
                 ));
             }
         }
-
 
         function sendRequest() {
             if (completed) return;
@@ -248,26 +279,44 @@ export function requestAuth(
     event: AuthEvent,
     data: Record<string, unknown>,
 ): Promise<SocketResponse> {
+    if (event === "LOGIN") {
+        authenticated = false;
+        authenticatedUser = "";
+        pendingMessages.length = 0;
+    }
+
     const request = authQueue.then(async () => {
         const response = await sendAuthRequest(event, data);
+
         if (event === "LOGIN" || event === "RE_LOGIN") {
-            authenticated = true;
-            hasSession = true;
-        }
+            const requestUser =
+                typeof data.user === "string"
+                    ? normalizeUsername(data.user)
+                    : normalizeUsername(getCurrentUser());
 
-        // Mỗi lần RE_LOGIN server trả mã mới và mã cũ hết dùng được, nên phải lưu lại mã mới.
-        if (event === "RE_LOGIN") {
-            const newCode = (
-                response.data as { RE_LOGIN_CODE?: unknown } | undefined
-            )?.RE_LOGIN_CODE;
+            authenticated = Boolean(requestUser);
+            authenticatedUser = requestUser;
+            hasSession = Boolean(requestUser);
 
-            if (typeof newCode === "string" && newCode) {
-                setLoginCode(newCode);
+            const responseData = response.data as
+                | { RE_LOGIN_CODE?: unknown }
+                | undefined;
+            const newCode = responseData?.RE_LOGIN_CODE;
+
+            if (
+                event === "RE_LOGIN" &&
+                typeof newCode === "string" &&
+                newCode
+            ) {
+                setLoginCode(newCode, requestUser);
             }
+
+            flushPendingMessages();
         }
 
         return response;
     });
+
     authQueue = request.catch(() => undefined);
     return request;
 }
@@ -277,15 +326,45 @@ export function ensureSocketAuthenticated(
     user: string,
     code: string,
 ): Promise<SocketResponse> {
-    if (isSocketAuthenticated()) {
+    const normalizedUser = normalizeUsername(user);
+
+    if (isSocketAuthenticated(normalizedUser)) {
         return Promise.resolve({ status: "success", event: "RE_LOGIN" });
     }
 
-    if (reloginPromise) return reloginPromise;
+    if (!normalizedUser || !code) {
+        return Promise.reject(
+            new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."),
+        );
+    }
 
-    reloginPromise = requestAuth("RE_LOGIN", { user, code }).finally(() => {
-        reloginPromise = null;
+    if (
+        reloginAttempt?.user === normalizedUser &&
+        reloginAttempt.code === code
+    ) {
+        return reloginAttempt.promise;
+    }
+
+    if (authenticatedUser && authenticatedUser !== normalizedUser) {
+        authenticated = false;
+        authenticatedUser = "";
+        pendingMessages.length = 0;
+    }
+
+    const promise = requestAuth("RE_LOGIN", {
+        user,
+        code,
+    }).finally(() => {
+        if (reloginAttempt?.promise === promise) {
+            reloginAttempt = null;
+        }
     });
 
-    return reloginPromise;
+    reloginAttempt = {
+        user: normalizedUser,
+        code,
+        promise,
+    };
+
+    return promise;
 }
