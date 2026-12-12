@@ -1,7 +1,5 @@
-import {
-    ensureSocketAuthenticated, onMessage, send,
-} from "./appChatSocket";
-import { getCurrentUser, getLoginCode } from "./profileStorage";
+import { ensureSocketAuthenticated, onMessage, send, isSocketAuthenticated, disconnect} from "./appChatSocket";
+import { clearCurrentUser, clearLoginCode, getCurrentUser, getLoginCode, } from "./profileStorage";
 
 //Cac ham goi API cua sv chat:
 const CHECK_USER_ONLINE_REQUEST = "CHAT_CHECK_USER_ONLINE";
@@ -689,4 +687,38 @@ export function leaveRoom(name: string, timeoutMs = 10000): Promise<void> {
     outRoomQueue = request.catch(() => undefined);
 
     return request;
+}
+
+//LOGOUT: bao server giai phong phien, sau do xoa du lieu dang nhap o may nay.
+//Du server loi hay mat mang thi van dang xuat o phia client (khong bao gio throw).
+function requestLogout(timeoutMs: number): Promise<void> {
+    return new Promise((resolve) => {
+        const unsubscribe = onMessage((message) => {
+            const response = message as { event?: string };
+            if (response?.event !== "LOGOUT") return;
+
+            clearTimeout(timer);
+            unsubscribe();
+            resolve();
+        });
+
+        const timer = setTimeout(() => {
+            unsubscribe();
+            resolve();
+        }, timeoutMs);
+
+        send({ action: "onchat", data: { event: "LOGOUT" } });
+    });
+}
+
+export async function logout(timeoutMs = 3000): Promise<void> {
+    try {
+        if (isSocketAuthenticated()) {
+            await requestLogout(timeoutMs);
+        }
+    } finally {
+        clearLoginCode();
+        clearCurrentUser();
+        disconnect();
+    }
 }
