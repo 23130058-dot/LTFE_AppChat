@@ -4,8 +4,10 @@ import {
 import { getCurrentUser, getLoginCode } from "./profileStorage";
 
 //Cac ham goi API cua sv chat:
-const REQUEST_EVENT = "CHAT_CHECK_USER_ONLINE";
-const RESPONSE_EVENT = "CHECK_USER_ONLINE";
+const CHECK_USER_ONLINE_REQUEST = "CHAT_CHECK_USER_ONLINE";
+const CHECK_USER_ONLINE_RESPONSE = "CHECK_USER_ONLINE";
+const EXIST_REQUEST = "CHAT_CHECK_USER_EXIST";
+const EXIST_RESPONSE = "CHECK_USER_EXIST";
 
 interface CheckOnlineResponse {
     status: string;
@@ -17,7 +19,7 @@ function requestCheckOnline(user: string, timeoutMs: number): Promise<boolean> {
     return new Promise((resolve, reject) => {
         const off = onMessage((msg) => {
             const res = msg as Partial<CheckOnlineResponse>;
-            if (res?.event !== RESPONSE_EVENT) return; // tin khac, bo qua
+            if (res?.event !== CHECK_USER_ONLINE_RESPONSE) return; // tin khac, bo qua
 
             clearTimeout(timer);
             off();
@@ -30,7 +32,7 @@ function requestCheckOnline(user: string, timeoutMs: number): Promise<boolean> {
             reject(new Error("Het thoi gian cho server tra loi"));
         }, timeoutMs);
 
-        send({ action: "onchat", data: { event: REQUEST_EVENT, data: { user } } });
+        send({ action: "onchat", data: { event: CHECK_USER_ONLINE_REQUEST, data: { user } } });
     });
 }
 
@@ -586,4 +588,35 @@ export function sendChat(
     sendChatQueue = request.catch(() => undefined);
 
     return request;
+}
+
+//Hàm gửi request đến server để kiểm tra tài khoản người dùng tìm kiếm có tồn tại không
+function requestCheckExist(user: string, timeoutMs: number): Promise<boolean> {
+    return new Promise((resolve, reject) => {
+        const off = onMessage((msg) => {
+            const res = msg as Partial<CheckOnlineResponse>;
+            if (res?.event !== EXIST_RESPONSE) return;
+            clearTimeout(timer);
+            off();
+            if (res.status === "success") resolve(Boolean(res.data?.status));
+            else reject(new Error(`Kiểm tra người dùng thất bại: ${JSON.stringify(res)}`));
+        });
+        const timer = setTimeout(() => {
+            off();
+            reject(new Error("Timeout"));
+        }, timeoutMs);
+        send({ action: "onchat", data: { event: EXIST_REQUEST, data: { user } } });
+    });
+}
+
+export function checkUserExist(user: string, timeoutMs = 5000): Promise<boolean> {
+    const result = queue.then(async () => {
+        const currentUser = getCurrentUser();
+        const code = getLoginCode();
+        if (!currentUser || !code) throw new Error("Bạn cần đăng nhập.");
+        await ensureSocketAuthenticated(currentUser, code);
+        return requestCheckExist(user.trim(), timeoutMs);
+    });
+    queue = result.catch(() => undefined);
+    return result;
 }
