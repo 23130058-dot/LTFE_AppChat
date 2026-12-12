@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import type { Chat, Message } from "../types/chat";
-import type { Friend } from "../types/friend";
+import {useEffect, useState} from "react";
+import {useLocation, useNavigate} from "react-router-dom";
+import type {Chat, Message} from "../types/chat";
+import type {Friend} from "../types/friend";
 import ChatList from "../components/ChatList";
 import Conversation from "../components/Conversation";
 import ConversationInfo from "../components/Conversation/ConversationInfo.tsx";
@@ -14,7 +14,7 @@ import {
     ensureSocketAuthenticated,
     onMessage,
 } from "../services/appChatSocket";
-import { getCurrentUser, getLoginCode } from "../services/profileStorage";
+import {getCurrentUser, getLoginCode} from "../services/profileStorage";
 import "../styles/general-app.scss";
 
 type AppLocationState = { selectedFriend?: Friend };
@@ -61,7 +61,7 @@ function getChatStorageKey(): string {
 function readSavedChats(): SavedChatState {
     try {
         const raw = localStorage.getItem(getChatStorageKey());
-        if (!raw) return { chats: [], activeId: "" };
+        if (!raw) return {chats: [], activeId: ""};
 
         const parsed = JSON.parse(raw) as Partial<SavedChatState>;
         const chats = Array.isArray(parsed.chats) ? parsed.chats : [];
@@ -80,7 +80,7 @@ function readSavedChats(): SavedChatState {
         };
     } catch (error) {
         console.warn("Không đọc được dữ liệu chat đã lưu:", error);
-        return { chats: [], activeId: "" };
+        return {chats: [], activeId: ""};
     }
 }
 
@@ -107,7 +107,7 @@ const GeneralApp = () => {
         try {
             localStorage.setItem(
                 getChatStorageKey(),
-                JSON.stringify({ chats, activeId }),
+                JSON.stringify({chats, activeId}),
             );
         } catch (error) {
             console.error("Không thể lưu cuộc trò chuyện:", error);
@@ -589,7 +589,7 @@ const GeneralApp = () => {
         setActiveId(id);
         setChats((current) =>
             current.map((chat) =>
-                chat.id === id ? { ...chat, unread: 0 } : chat,
+                chat.id === id ? {...chat, unread: 0} : chat,
             ),
         );
     };
@@ -644,7 +644,7 @@ const GeneralApp = () => {
         setChats((current) =>
             current.map((chat) =>
                 chat.id === activeId
-                    ? { ...chat, pinned: !chat.pinned }
+                    ? {...chat, pinned: !chat.pinned}
                     : chat,
             ),
         );
@@ -653,7 +653,7 @@ const GeneralApp = () => {
         setChats((current) =>
             current.map((chat) =>
                 chat.id === activeId
-                    ? { ...chat, muted: !chat.muted }
+                    ? {...chat, muted: !chat.muted}
                     : chat,
             ),
         );
