@@ -22,38 +22,101 @@ const Row = ({ el, group, children }: Props & { children: ReactNode }) => {
             )}
             <div className="msg-col">
                 {showSender && <span className="msg-sender">{el.sender}</span>}
-                <div className={`msg ${el.incoming ? "in" : "out"}`}>{children}</div>
+                <div className={`msg ${el.incoming ? "in" : "out"}`}>
+                    {children}
+                </div>
             </div>
         </div>
     );
 };
+
+function renderTextWithLinks(text: string): ReactNode[] {
+    const parts = text.split(/(https?:\/\/[^\s<>"']+)/gi);
+
+    return parts.map((part, index) => {
+        if (!/^https?:\/\//i.test(part)) {
+            return <span key={`text-${index}`}>{part}</span>;
+        }
+
+        const url = part.replace(/[.,!?;:)\]}]+$/g, "");
+        const trailingPunctuation = part.slice(url.length);
+
+        return (
+            <span key={`link-${index}`}>
+                <a href={url} target="_blank" rel="noreferrer">
+                    {url}
+                </a>
+                {trailingPunctuation}
+            </span>
+        );
+    });
+}
+
 const TextMsg = ({ el, group }: Props) => (
-    <Row el={el} group={group}><p>{el.text}</p></Row>
+    <Row el={el} group={group}>
+        <p>{renderTextWithLinks(el.text)}</p>
+    </Row>
 );
+
 const MediaMsg = ({ el, group }: Props) => (
     <Row el={el} group={group}>
-        <img src={el.img} alt={el.text} className="msg-img" />
-        <p>{el.text}</p>
+        {el.img && (
+            <img src={el.img} alt={el.text || "Ảnh đã gửi"} className="msg-img" />
+        )}
+        {el.text && <p>{el.text}</p>}
     </Row>
 );
 
-const DocMsg = ({ el, group }: Props) => (
-    <Row el={el} group={group}>
-        <div className="msg-card doc">📄 Abstract.png</div>
-        <p>{el.text}</p>
-    </Row>
-);
+const DocMsg = ({ el, group }: Props) => {
+    const fileName = el.fileName || el.text || "Tệp đính kèm";
 
-const LinkMsg = ({ el, group }: Props) => (
-    <Row el={el} group={group}>
-        <div className="msg-card">
-            <img src={el.preview} alt={el.text} className="msg-img" />
-            <a href="https://www.youtube.com" target="_blank">www.youtube.com</a>
-        </div>
-        <p>{el.text}</p>
-    </Row>
-);
+    return (
+        <Row el={el} group={group}>
+            <div className="msg-card doc">
+                {el.fileUrl ? (
+                    <a
+                        href={el.fileUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        download={fileName}
+                    >
+                        📄 {fileName}
+                    </a>
+                ) : (
+                    <span>📄 {fileName}</span>
+                )}
+            </div>
+        </Row>
+    );
+};
 
+const LinkMsg = ({ el, group }: Props) => {
+    const url =
+        el.linkUrl ||
+        el.text.match(/https?:\/\/[^\s<>"']+/i)?.[0] ||
+        "";
+
+    return (
+        <Row el={el} group={group}>
+            <div className="msg-card">
+                {el.preview && (
+                    <img
+                        src={el.preview}
+                        alt={el.text || "Xem trước liên kết"}
+                        className="msg-img"
+                    />
+                )}
+                {url ? (
+                    <a href={url} target="_blank" rel="noreferrer">
+                        {url}
+                    </a>
+                ) : (
+                    <span>{el.text}</span>
+                )}
+            </div>
+        </Row>
+    );
+};
 
 const ReplyMsg = ({ el, group }: Props) => (
     <Row el={el} group={group}>
@@ -61,9 +124,12 @@ const ReplyMsg = ({ el, group }: Props) => (
         <p>{el.reply}</p>
     </Row>
 );
+
 const Timeline = ({ el }: Props) => (
     <div className="timeline">
-        <hr /><span>{el.text}</span><hr />
+        <hr />
+        <span>{el.text}</span>
+        <hr />
     </div>
 );
 
