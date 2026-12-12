@@ -11,8 +11,11 @@ import {
     Warning,
     Trash,
     SignOut,
+    Users,
+    Crown,
 } from "phosphor-react";
 import type { Chat } from "../../types/chat";
+import { getCurrentUser, getProfile } from "../../services/profileStorage";
 import "../../styles/conservation-info.scss";
 
 interface Props {
@@ -42,9 +45,10 @@ interface SectionProps {
     icon: ReactNode;
     title: string;
     content: ReactNode;
+    count?: number;
 }
 
-const InfoSection = ({ icon, title, content }: SectionProps) => {
+const InfoSection = ({ icon, title, content, count }: SectionProps) => {
     const [open, setOpen] = useState(true);
 
     return (
@@ -56,6 +60,9 @@ const InfoSection = ({ icon, title, content }: SectionProps) => {
             >
                 <span className="info-section-icon">{icon}</span>
                 <span className="info-section-title">{title}</span>
+                {count !== undefined && (
+                    <span className="info-section-count">{count}</span>
+                )}
                 <CaretDown className={`info-section-caret ${open ? "open" : ""}`} />
             </button>
 
@@ -78,7 +85,90 @@ const extractLinks = (chat: Chat): string[] => {
     return [...new Set(links)];
 };
 
-//bang thong tin hoi thoai (ben phai khung chat) - hien tai cho hoi thoai ca nhan
+const getInitials = (name: string): string => {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+
+    if (parts.length > 1) {
+        return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+    }
+
+    return name.trim().slice(0, 2).toUpperCase() || "?";
+};
+
+interface MemberItem {
+    name: string;
+    isOwner: boolean;
+    isMe: boolean;
+    online?: boolean; // undefined = chua kiem tra duoc
+    avatarUrl?: string;
+}
+
+//Gop danh sach thanh vien cua phong: chu phong dau tien, tiep theo la ban than, sau do online roi den ten A-Z
+const buildMembers = (chat: Chat): MemberItem[] => {
+    const me = getCurrentUser().trim().toLowerCase();
+    const owner = chat.owner?.trim().toLowerCase();
+
+    const names = new Map<string, string>();
+    [...(chat.members ?? []), ...(chat.owner ? [chat.owner] : [])].forEach(
+        (name) => {
+            const clean = name?.trim();
+            if (clean) names.set(clean.toLowerCase(), clean);
+        },
+    );
+
+    const items: MemberItem[] = [...names.entries()].map(([key, name]) => ({
+        name,
+        isOwner: key === owner,
+        isMe: key === me,
+        online: key === me ? true : chat.memberOnline?.[key],
+        avatarUrl: getProfile(name)?.avatarUrl,
+    }));
+
+    const rank = (m: MemberItem) =>
+        m.isOwner ? 0 : m.isMe ? 1 : m.online ? 2 : 3;
+
+    return items.sort(
+        (a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "vi"),
+    );
+};
+
+const MemberRow = ({ member }: { member: MemberItem }) => (
+    <li className="member-item">
+        <div className="member-avatar">
+            {member.avatarUrl ? (
+                <img src={member.avatarUrl} alt={member.name} />
+            ) : (
+                <span className="member-avatar-fallback">
+                    {getInitials(member.name)}
+                </span>
+            )}
+            {member.online && <span className="status-online" />}
+        </div>
+
+        <div className="member-text">
+            <span className="member-name">
+                {member.name}
+                {member.isMe && <em className="member-me"> (Bạn)</em>}
+            </span>
+            <span className="member-sub">
+                {member.online === undefined
+                    ? "Chưa xác định"
+                    : member.online
+                        ? "Online"
+                        : "Offline"}
+            </span>
+        </div>
+
+        {member.isOwner && (
+            <span className="member-badge" title="Chủ phòng">
+                <Crown size={14} weight="fill" />
+                Chủ phòng
+            </span>
+        )}
+    </li>
+);
+
+//bang thong tin hoi thoai (ben phai khung chat) - ca nhan hoac phong chat (phong co them muc Thanh vien)
 const ConversationInfo = ({
                               chat,
                               onClose,
@@ -88,6 +178,8 @@ const ConversationInfo = ({
                               onLeave,
                           }: Props) => {
     const sharedLinks = extractLinks(chat);
+    const isGroup = chat.chatType === 1;
+    const members = isGroup ? buildMembers(chat) : [];
 
     const handleDelete = () => {
         if (
@@ -128,7 +220,11 @@ const ConversationInfo = ({
                     </div>
                     <div className="info-name">{chat.name}</div>
                     <div className="info-status">
-                        {chat.online ? "Online" : "Offline"}
+                        {isGroup
+                            ? `${members.length} thành viên`
+                            : chat.online
+                                ? "Online"
+                                : "Offline"}
                     </div>
                 </div>
 
@@ -161,6 +257,35 @@ const ConversationInfo = ({
                 </div>
 
                 <div className="info-divider" />
+
+                {/* danh sach thanh vien (chi phong chat) */}
+                {isGroup && (
+                    <>
+                        <InfoSection
+                            icon={<Users size={20} />}
+                            title="Thành viên"
+                            count={members.length}
+                            content={
+                                members.length > 0 ? (
+                                    <ul className="member-list">
+                                        {members.map((member) => (
+                                            <MemberRow
+                                                key={member.name.toLowerCase()}
+                                                member={member}
+                                            />
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <p className="info-section-empty">
+                                        Chưa tải được danh sách thành viên
+                                    </p>
+                                )
+                            }
+                        />
+
+                        <div className="info-divider" />
+                    </>
+                )}
 
                 {/* link */}
                 <InfoSection

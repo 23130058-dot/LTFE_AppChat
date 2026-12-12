@@ -200,6 +200,8 @@ const GeneralApp = () => {
                         pinned: previous?.pinned,
                         muted: previous?.muted,
                         members: previous?.members,
+                        owner: previous?.owner,
+                        memberOnline: previous?.memberOnline,
                         messages: previous?.messages || [],
                     };
                 });
@@ -376,6 +378,9 @@ const GeneralApp = () => {
                                                 ...chat,
                                                 members:
                                                     members ?? chat.members,
+                                                owner:
+                                                    history.own?.trim() ||
+                                                    chat.owner,
                                             }
                                             : chat,
                                     );
@@ -386,6 +391,7 @@ const GeneralApp = () => {
                                     {
                                         ...serverChat,
                                         members,
+                                        owner: history.own?.trim() || undefined,
                                         messages: verifiedMessages,
                                         last_message:
                                             latest?.text ??
@@ -499,12 +505,24 @@ const GeneralApp = () => {
 
                             if (members.length === 0) return chat;
 
+                            // Lưu trạng thái từng thành viên để hiện trong danh sách thành viên.
+                            // Thành viên nào request lỗi thì giữ trạng thái cũ.
+                            const memberOnline: Record<string, boolean> = {
+                                ...chat.memberOnline,
+                            };
+                            members.forEach((member) => {
+                                const status = statuses.get(member);
+                                if (status !== undefined) {
+                                    memberOnline[member] = status;
+                                }
+                            });
+
                             const hasOnlineMember = members.some(
                                 (member) => statuses.get(member) === true,
                             );
 
                             if (hasOnlineMember) {
-                                return { ...chat, online: true };
+                                return { ...chat, online: true, memberOnline };
                             }
 
                             // Nếu có request lỗi thì giữ trạng thái cũ,
@@ -513,9 +531,9 @@ const GeneralApp = () => {
                                 statuses.has(member),
                             );
 
-                            if (!allMembersChecked) return chat;
+                            if (!allMembersChecked) return { ...chat, memberOnline };
 
-                            return { ...chat, online: false };
+                            return { ...chat, online: false, memberOnline };
                         }
 
                         if (chat.chatType === 0) {
@@ -554,6 +572,58 @@ const GeneralApp = () => {
             window.clearInterval(intervalId);
         };
     }, [hasLoaded, presenceVersion]);
+
+    // Khi mở khung thông tin của phòng: kiểm tra online từng thành viên và cập nhật ngay
+    // khi có kết quả của từng người (không chờ cả đợt như refreshPresence).
+    const activeMembersKey =
+        chats.find((chat) => chat.id === activeId && chat.chatType === 1)
+            ?.members?.join("|") ?? "";
+
+    useEffect(() => {
+        if (!hasLoaded || !showInfo || !activeMembersKey) return;
+
+        let cancelled = false;
+        const roomId = activeId;
+        const names = activeMembersKey.split("|");
+
+        const checkMembers = () => {
+            names.forEach((name) => {
+                checkUserOnline(name, 8000)
+                    .then((online) => {
+                        if (cancelled) return;
+                        const key = name.trim().toLowerCase();
+
+                        setChats((current) =>
+                            current.map((chat) =>
+                                chat.id === roomId
+                                    ? {
+                                        ...chat,
+                                        memberOnline: {
+                                            ...chat.memberOnline,
+                                            [key]: online,
+                                        },
+                                    }
+                                    : chat,
+                            ),
+                        );
+                    })
+                    .catch((error) => {
+                        console.warn(
+                            `Không kiểm tra được trạng thái của ${name}:`,
+                            error,
+                        );
+                    });
+            });
+        };
+
+        checkMembers();
+        const intervalId = window.setInterval(checkMembers, 15000);
+
+        return () => {
+            cancelled = true;
+            window.clearInterval(intervalId);
+        };
+    }, [hasLoaded, showInfo, activeId, activeMembersKey]);
 
     useEffect(() => {
         if (!hasLoaded || !activeId) return;
@@ -629,7 +699,11 @@ const GeneralApp = () => {
                         // Server chưa có tin nào thì giữ tin đang có trên máy, cập nhật thành viên nhóm.
                         if (messages.length === 0) {
                             return chat.chatType === 1
-                                ? { ...chat, members: members ?? chat.members }
+                                ? {
+                                    ...chat,
+                                    members: members ?? chat.members,
+                                    owner: history.own?.trim() || chat.owner,
+                                }
                                 : chat;
                         }
 
@@ -652,6 +726,10 @@ const GeneralApp = () => {
                                 chat.chatType === 1
                                     ? members ?? chat.members
                                     : chat.members,
+                            owner:
+                                chat.chatType === 1
+                                    ? history.own?.trim() || chat.owner
+                                    : chat.owner,
                             messages: mergedMessages,
                             last_message:
                                 latestMessage?.text ?? chat.last_message,
