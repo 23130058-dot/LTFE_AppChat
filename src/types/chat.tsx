@@ -4,6 +4,7 @@ export interface Message{
     id: string;
     text: string;
     incoming: boolean;
+    sender?: string;
     time: string;
     subtype?: MsgSubtype;
     img?: string;

@@ -294,6 +294,7 @@ const GeneralApp = () => {
                                     return {
                                         id: String(item.id),
                                         text: item.mes,
+                                        sender: item.name,
                                         incoming:
                                             item.name.trim().toLowerCase() !==
                                             currentUserName,
@@ -404,6 +405,7 @@ const GeneralApp = () => {
                     return {
                         id: String(item.id),
                         text: item.mes,
+                        sender: item.name,
                         incoming:
                             item.name.trim().toLowerCase() !== currentUser,
                         time,
@@ -522,6 +524,7 @@ const GeneralApp = () => {
                 id: `ws-${timestamp}-${Math.random().toString(36).slice(2, 8)}`,
                 text: messageText,
                 incoming: true,
+                sender: senderName,
                 time,
             };
 

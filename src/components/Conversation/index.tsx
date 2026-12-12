@@ -26,12 +26,14 @@ const Conversation = ({ chat, onSend, onToggleInfo, infoOpen }: Props) => {
             <div className="conversation-body">
                 <div className="messages">
                     {chat.messages.map((m) => {
+                        // Trong phòng chat hiện tên và avatar của người gửi.
+                        const group = chat.chatType === 1;
                         if (m.subtype === "divider") return <Timeline key={m.id} el={m} />;
-                        if (m.subtype === "img") return <MediaMsg key={m.id} el={m} />;
-                        if (m.subtype === "doc") return <DocMsg key={m.id} el={m} />;
-                        if (m.subtype === "link") return <LinkMsg key={m.id} el={m} />;
-                        if (m.subtype === "reply") return <ReplyMsg key={m.id} el={m} />;
-                        return <TextMsg key={m.id} el={m} />;
+                        if (m.subtype === "img") return <MediaMsg key={m.id} el={m} group={group} />;
+                        if (m.subtype === "doc") return <DocMsg key={m.id} el={m} group={group} />;
+                        if (m.subtype === "link") return <LinkMsg key={m.id} el={m} group={group} />;
+                        if (m.subtype === "reply") return <ReplyMsg key={m.id} el={m} group={group} />;
+                        return <TextMsg key={m.id} el={m} group={group} />;
                     })}
                 </div>
                 <div ref={endRef} />

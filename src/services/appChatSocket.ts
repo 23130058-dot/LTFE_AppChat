@@ -1,3 +1,5 @@
+import { getCurrentUser, getLoginCode, setLoginCode } from './profileStorage';
+
 const SOCKET_URL = import.meta.env.VITE_CHAT_WS_URL || 'wss://chat.longapp.io.vn/chat/chat';
 
 type SocketListener = (data: unknown) => void;
@@ -22,6 +24,8 @@ let manualClose = false;
 let authenticated = false;
 let authQueue: Promise<unknown> = Promise.resolve();
 let reloginPromise: Promise<SocketResponse> | null = null;
+// Đã từng đăng nhập trong phiên này: nếu socket rớt rồi tự nối lại thì phải RE_LOGIN lại.
+let hasSession = false;
 
 const messageListeners = new Set<SocketListener>();
 const openListeners = new Set<() => void>();
@@ -50,6 +54,18 @@ export function connect(): WebSocket {
         }
 
         openListeners.forEach((listener) => listener());
+
+        // Nối lại sau khi mất kết nối: server coi socket mới là chưa đăng nhập nên không gửi tin về.
+        if (hasSession) {
+            const user = getCurrentUser();
+            const code = getLoginCode();
+
+            if (user && code) {
+                ensureSocketAuthenticated(user, code).catch((error) => {
+                    console.warn('Không đăng nhập lại được sau khi nối lại:', error);
+                });
+            }
+        }
     };
 
     currentSocket.onmessage = (message) => {
@@ -85,6 +101,7 @@ export function connect(): WebSocket {
 export function disconnect(): void {
     manualClose = true;
     authenticated = false;
+    hasSession = false;
     socket?.close();
     socket = null;
 }
@@ -235,7 +252,20 @@ export function requestAuth(
         const response = await sendAuthRequest(event, data);
         if (event === "LOGIN" || event === "RE_LOGIN") {
             authenticated = true;
+            hasSession = true;
         }
+
+        // Mỗi lần RE_LOGIN server trả mã mới và mã cũ hết dùng được, nên phải lưu lại mã mới.
+        if (event === "RE_LOGIN") {
+            const newCode = (
+                response.data as { RE_LOGIN_CODE?: unknown } | undefined
+            )?.RE_LOGIN_CODE;
+
+            if (typeof newCode === "string" && newCode) {
+                setLoginCode(newCode);
+            }
+        }
+
         return response;
     });
     authQueue = request.catch(() => undefined);
