@@ -620,3 +620,73 @@ export function checkUserExist(user: string, timeoutMs = 5000): Promise<boolean>
     queue = result.catch(() => undefined);
     return result;
 }
+
+//OUT_ROOM: roi khoi phong chat. Chu phong (owner) khong the tu roi
+interface OutRoomResponse {
+    status?: string;
+    event?: string;
+    data?: { mes?: string };
+    mes?: string;
+}
+
+let outRoomQueue: Promise<unknown> = Promise.resolve();
+
+function requestOutRoom(name: string, timeoutMs: number): Promise<void> {
+    return new Promise((resolve, reject) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+
+        const unsubscribe = onMessage((message) => {
+            if (!message || typeof message !== "object") return;
+
+            const response = message as Partial<OutRoomResponse>;
+
+            if (response.event !== "OUT_ROOM") return;
+
+            if (timer) clearTimeout(timer);
+            unsubscribe();
+
+            if (response.status === "success") {
+                resolve();
+            } else {
+                reject(new Error(response.mes || "Không thể rời phòng."));
+            }
+        });
+
+        timer = setTimeout(() => {
+            unsubscribe();
+            reject(new Error("Hết thời gian chờ để rời phòng."));
+        }, timeoutMs);
+
+        send({
+            action: "onchat",
+            data: {
+                event: "OUT_ROOM",
+                data: { name },
+            },
+        });
+    });
+}
+
+export function leaveRoom(name: string, timeoutMs = 10000): Promise<void> {
+    const roomName = name.trim();
+
+    const request = outRoomQueue.then(async () => {
+        if (!roomName) {
+            throw new Error("Thiếu tên phòng.");
+        }
+
+        const user = getCurrentUser();
+        const code = getLoginCode();
+
+        if (!user || !code) {
+            throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+        }
+
+        await ensureSocketAuthenticated(user, code);
+        return requestOutRoom(roomName, timeoutMs);
+    });
+
+    outRoomQueue = request.catch(() => undefined);
+
+    return request;
+}
