@@ -9,6 +9,7 @@ import FriendSearch from "../../components/Friends/FriendSearch";
 import FriendsList from "../../components/Friends/FriendList";
 import GroupList from "../../components/Groups/GroupList";
 import {
+    checkUserExist,
     checkUserOnline,
     createRoom,
     joinRoom,
@@ -35,6 +36,9 @@ function FriendsPage() {
     const [isCreatingRoom, setIsCreatingRoom] = useState(false);
     const [createRoomError, setCreateRoomError] = useState("");
     const [createdRoomName, setCreatedRoomName] = useState("");
+    const [newChatUser, setNewChatUser] = useState("");
+    const [isCheckingUser, setIsCheckingUser] = useState(false);
+    const [newChatError, setNewChatError] = useState("");
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -99,6 +103,55 @@ function FriendsPage() {
     const handleOpenGroup = (group: ChatGroup) => {
         setNotice("");
         navigate(`/groups/${group.id}`);
+    };
+
+    //Kiem tra username co ton tai (CHECK_USER_EXIST) roi moi mo chat 1-1.
+    const handleStartNewChat = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+
+        const username = newChatUser.trim();
+        if (!username) return;
+
+        setIsCheckingUser(true);
+        setNewChatError("");
+
+        try {
+            const exists = await checkUserExist(username);
+
+            if (!exists) {
+                setNewChatError(`Người dùng “${username}” không tồn tại, vui lòng thử lại.`);
+                return;
+            }
+
+            let online = false;
+            try {
+                online = await checkUserOnline(username);
+            } catch {
+                // Không lấy được trạng thái online thì vẫn cho mở chat.
+            }
+
+            const known = friends.find((friend) => friend.username === username);
+
+            handleOpenFriend(
+                known ?? {
+                    id: username,
+                    chatId: username,
+                    name: username,
+                    username,
+                    avatar_url: `https://i.pravatar.cc/100?u=${encodeURIComponent(username)}`,
+                    online,
+                },
+            );
+            setNewChatUser("");
+        } catch (error) {
+            setNewChatError(
+                error instanceof Error
+                    ? error.message
+                    : "Không thể kiểm tra người dùng.",
+            );
+        } finally {
+            setIsCheckingUser(false);
+        }
     };
 
     const handleJoinRoom = async (event: FormEvent<HTMLFormElement>) => {
@@ -227,6 +280,39 @@ function FriendsPage() {
                         value={searchText}
                         onChange={setSearchText}
                     />
+
+                    <h3>Nhắn tin cho người mới</h3>
+
+                    <Stack
+                        component="form"
+                        direction={{ xs: "column", sm: "row" }}
+                        spacing={2}
+                        onSubmit={handleStartNewChat}
+                        sx={{ mb: 2 }}
+                    >
+                        <TextField
+                            fullWidth
+                            label="Tên người dùng "
+                            placeholder="Nhập chính xác tên của người cần nhắn"
+                            value={newChatUser}
+                            onChange={(event) =>
+                                setNewChatUser(event.target.value)}
+                            required
+                        />
+
+                        <Button
+                            type="submit"
+                            variant="contained"
+                            disabled={isCheckingUser}>
+                            {isCheckingUser ? "Đang kiểm tra..." : "Nhắn tin"}
+                        </Button>
+                    </Stack>
+
+                    {newChatError && (
+                        <Alert severity="error" sx={{ mb: 2 }}>
+                            {newChatError}
+                        </Alert>
+                    )}
 
                     <h2>Danh sách bạn bè</h2>
 

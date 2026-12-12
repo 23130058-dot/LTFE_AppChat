@@ -1,11 +1,11 @@
-import {
-    ensureSocketAuthenticated, onMessage, send,
-} from "./appChatSocket";
-import { getCurrentUser, getLoginCode } from "./profileStorage";
+import { ensureSocketAuthenticated, onMessage, send, isSocketAuthenticated, disconnect} from "./appChatSocket";
+import { clearCurrentUser, clearLoginCode, getCurrentUser, getLoginCode, } from "./profileStorage";
 
 //Cac ham goi API cua sv chat:
-const REQUEST_EVENT = "CHAT_CHECK_USER_ONLINE";
-const RESPONSE_EVENT = "CHECK_USER_ONLINE";
+const CHECK_USER_ONLINE_REQUEST = "CHAT_CHECK_USER_ONLINE";
+const CHECK_USER_ONLINE_RESPONSE = "CHECK_USER_ONLINE";
+const EXIST_REQUEST = "CHAT_CHECK_USER_EXIST";
+const EXIST_RESPONSE = "CHECK_USER_EXIST";
 
 interface CheckOnlineResponse {
     status: string;
@@ -17,7 +17,7 @@ function requestCheckOnline(user: string, timeoutMs: number): Promise<boolean> {
     return new Promise((resolve, reject) => {
         const off = onMessage((msg) => {
             const res = msg as Partial<CheckOnlineResponse>;
-            if (res?.event !== RESPONSE_EVENT) return; // tin khac, bo qua
+            if (res?.event !== CHECK_USER_ONLINE_RESPONSE) return; // tin khac, bo qua
 
             clearTimeout(timer);
             off();
@@ -30,7 +30,7 @@ function requestCheckOnline(user: string, timeoutMs: number): Promise<boolean> {
             reject(new Error("Het thoi gian cho server tra loi"));
         }, timeoutMs);
 
-        send({ action: "onchat", data: { event: REQUEST_EVENT, data: { user } } });
+        send({ action: "onchat", data: { event: CHECK_USER_ONLINE_REQUEST, data: { user } } });
     });
 }
 
@@ -586,4 +586,139 @@ export function sendChat(
     sendChatQueue = request.catch(() => undefined);
 
     return request;
+}
+
+//Hàm gửi request đến server để kiểm tra tài khoản người dùng tìm kiếm có tồn tại không
+function requestCheckExist(user: string, timeoutMs: number): Promise<boolean> {
+    return new Promise((resolve, reject) => {
+        const off = onMessage((msg) => {
+            const res = msg as Partial<CheckOnlineResponse>;
+            if (res?.event !== EXIST_RESPONSE) return;
+            clearTimeout(timer);
+            off();
+            if (res.status === "success") resolve(Boolean(res.data?.status));
+            else reject(new Error(`Kiểm tra người dùng thất bại: ${JSON.stringify(res)}`));
+        });
+        const timer = setTimeout(() => {
+            off();
+            reject(new Error("Timeout"));
+        }, timeoutMs);
+        send({ action: "onchat", data: { event: EXIST_REQUEST, data: { user } } });
+    });
+}
+
+export function checkUserExist(user: string, timeoutMs = 5000): Promise<boolean> {
+    const result = queue.then(async () => {
+        const currentUser = getCurrentUser();
+        const code = getLoginCode();
+        if (!currentUser || !code) throw new Error("Bạn cần đăng nhập.");
+        await ensureSocketAuthenticated(currentUser, code);
+        return requestCheckExist(user.trim(), timeoutMs);
+    });
+    queue = result.catch(() => undefined);
+    return result;
+}
+
+//OUT_ROOM: roi khoi phong chat. Chu phong (owner) khong the tu roi
+interface OutRoomResponse {
+    status?: string;
+    event?: string;
+    data?: { mes?: string };
+    mes?: string;
+}
+
+let outRoomQueue: Promise<unknown> = Promise.resolve();
+
+function requestOutRoom(name: string, timeoutMs: number): Promise<void> {
+    return new Promise((resolve, reject) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+
+        const unsubscribe = onMessage((message) => {
+            if (!message || typeof message !== "object") return;
+
+            const response = message as Partial<OutRoomResponse>;
+
+            if (response.event !== "OUT_ROOM") return;
+
+            if (timer) clearTimeout(timer);
+            unsubscribe();
+
+            if (response.status === "success") {
+                resolve();
+            } else {
+                reject(new Error(response.mes || "Không thể rời phòng."));
+            }
+        });
+
+        timer = setTimeout(() => {
+            unsubscribe();
+            reject(new Error("Hết thời gian chờ để rời phòng."));
+        }, timeoutMs);
+
+        send({
+            action: "onchat",
+            data: {
+                event: "OUT_ROOM",
+                data: { name },
+            },
+        });
+    });
+}
+
+export function leaveRoom(name: string, timeoutMs = 10000): Promise<void> {
+    const roomName = name.trim();
+
+    const request = outRoomQueue.then(async () => {
+        if (!roomName) {
+            throw new Error("Thiếu tên phòng.");
+        }
+
+        const user = getCurrentUser();
+        const code = getLoginCode();
+
+        if (!user || !code) {
+            throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+        }
+
+        await ensureSocketAuthenticated(user, code);
+        return requestOutRoom(roomName, timeoutMs);
+    });
+
+    outRoomQueue = request.catch(() => undefined);
+
+    return request;
+}
+
+//LOGOUT: bao server giai phong phien, sau do xoa du lieu dang nhap o may nay.
+//Du server loi hay mat mang thi van dang xuat o phia client (khong bao gio throw).
+function requestLogout(timeoutMs: number): Promise<void> {
+    return new Promise((resolve) => {
+        const unsubscribe = onMessage((message) => {
+            const response = message as { event?: string };
+            if (response?.event !== "LOGOUT") return;
+
+            clearTimeout(timer);
+            unsubscribe();
+            resolve();
+        });
+
+        const timer = setTimeout(() => {
+            unsubscribe();
+            resolve();
+        }, timeoutMs);
+
+        send({ action: "onchat", data: { event: "LOGOUT" } });
+    });
+}
+
+export async function logout(timeoutMs = 3000): Promise<void> {
+    try {
+        if (isSocketAuthenticated()) {
+            await requestLogout(timeoutMs);
+        }
+    } finally {
+        clearLoginCode();
+        clearCurrentUser();
+        disconnect();
+    }
 }
