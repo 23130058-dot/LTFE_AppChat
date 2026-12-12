@@ -6,13 +6,13 @@ interface GroupListProps {
     onOpen: (group: ChatGroup) => void;
 }
 
-// group list chua cac group card
+// danh sach cac phong chat
 
 function GroupList({ groups, onOpen }: GroupListProps) {
     if (groups.length === 0) {
         return (
             <p className="group-list__empty">
-                Bạn chưa tham gia nhóm nào.
+                Bạn chưa tham gia phòng chat nào.
             </p>
         );
     }

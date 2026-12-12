@@ -1,6 +1,6 @@
 export type MsgSubtype = "text" | "img" | "doc" | "link" | "reply" | "divider";
 
-export interface Message{
+export interface Message {
     id: string;
     text: string;
     incoming: boolean;
@@ -10,8 +10,13 @@ export interface Message{
     img?: string;
     preview?: string;
     reply?: string;
+    fileName?: string;
+    fileUrl?: string;
+    mimeType?: string;
+    linkUrl?: string;
 }
-export interface Chat{
+
+export interface Chat {
     id: string;
     name: string;
     avatar_url: string;

@@ -12,10 +12,11 @@ function FriendsList({ friends, onMessage }: FriendsListProps) {
     if (friends.length === 0) {
         return (
             <p className="friends-list__empty">
-                Không tìm thấy bạn bè.
+                Chưa có cuộc trò chuyện cá nhân phù hợp.
             </p>
         );
     }
+
     return (
         <div className="friends-list">
             {friends.map((friend) => (

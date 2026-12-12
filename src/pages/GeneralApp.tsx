@@ -1,11 +1,12 @@
-import {useEffect, useState} from "react";
-import {useLocation, useNavigate} from "react-router-dom";
-import type {Chat, Message} from "../types/chat";
-import type {Friend} from "../types/friend";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import type { Chat, Message } from "../types/chat";
+import type { Friend } from "../types/friend";
 import ChatList from "../components/ChatList";
 import Conversation from "../components/Conversation";
 import ConversationInfo from "../components/Conversation/ConversationInfo.tsx";
 import {
+    checkUserOnline,
     getChatHistory,
     getUserList,
     leaveRoom,
@@ -15,11 +16,12 @@ import {
     ensureSocketAuthenticated,
     onMessage,
 } from "../services/appChatSocket";
-import {getCurrentUser, getLoginCode} from "../services/profileStorage";
+import { getCurrentUser, getLoginCode } from "../services/profileStorage";
 import "../styles/general-app.scss";
 
 type AppLocationState = { selectedFriend?: Friend };
-type SavedChatState = { chats: Chat[]; activeId: string };
+type ChatWithMembers = Chat & { members?: string[] };
+type SavedChatState = { chats: ChatWithMembers[]; activeId: string };
 
 type SendChatSocketResponse = {
     status?: string;
@@ -54,6 +56,28 @@ function getActivityTimestamp(value?: string): number {
     return 0;
 }
 
+function getGroupMembers(
+    owner: string | undefined,
+    users: Array<{ name: string }> | undefined,
+    currentUser: string,
+): string[] {
+    const names = [
+        ...(owner ? [owner] : []),
+        ...(users ?? []).map((member) => member.name),
+        currentUser,
+    ];
+    const uniqueMembers = new Map<string, string>();
+
+    names.forEach((name) => {
+        const cleanName = name?.trim();
+        if (cleanName) {
+            uniqueMembers.set(cleanName.toLowerCase(), cleanName);
+        }
+    });
+
+    return [...uniqueMembers.values()];
+}
+
 function getChatStorageKey(): string {
     const user = getCurrentUser() || "guest";
     return `appchat:conversations:${user.trim().toLowerCase()}`;
@@ -62,13 +86,13 @@ function getChatStorageKey(): string {
 function readSavedChats(): SavedChatState {
     try {
         const raw = localStorage.getItem(getChatStorageKey());
-        if (!raw) return {chats: [], activeId: ""};
+        if (!raw) return { chats: [], activeId: "" };
 
         const parsed = JSON.parse(raw) as Partial<SavedChatState>;
         const chats = Array.isArray(parsed.chats) ? parsed.chats : [];
 
         return {
-            chats: chats.filter((chat): chat is Chat =>
+            chats: chats.filter((chat): chat is ChatWithMembers =>
                 Boolean(
                     chat &&
                     typeof chat.id === "string" &&
@@ -81,13 +105,13 @@ function readSavedChats(): SavedChatState {
         };
     } catch (error) {
         console.warn("Không đọc được dữ liệu chat đã lưu:", error);
-        return {chats: [], activeId: ""};
+        return { chats: [], activeId: "" };
     }
 }
 
 const GeneralApp = () => {
     const [initialSaved] = useState<SavedChatState>(() => readSavedChats());
-    const [chats, setChats] = useState<Chat[]>(initialSaved.chats);
+    const [chats, setChats] = useState<ChatWithMembers[]>(initialSaved.chats);
     const [activeId, setActiveId] = useState(initialSaved.activeId);
     const [showInfo, setShowInfo] = useState(false);
     const [isLoading, setIsLoading] = useState(
@@ -99,8 +123,14 @@ const GeneralApp = () => {
     );
     const [historyLoading, setHistoryLoading] = useState(false);
     const [historyError, setHistoryError] = useState("");
+    const [presenceVersion, setPresenceVersion] = useState(0);
+    const chatsRef = useRef<ChatWithMembers[]>(initialSaved.chats);
     const location = useLocation();
     const navigate = useNavigate();
+
+    useEffect(() => {
+        chatsRef.current = chats;
+    }, [chats]);
 
     useEffect(() => {
         if (!hasLoaded) return;
@@ -108,7 +138,7 @@ const GeneralApp = () => {
         try {
             localStorage.setItem(
                 getChatStorageKey(),
-                JSON.stringify({chats, activeId}),
+                JSON.stringify({ chats, activeId }),
             );
         } catch (error) {
             console.error("Không thể lưu cuộc trò chuyện:", error);
@@ -139,7 +169,7 @@ const GeneralApp = () => {
                 const userChats = await getUserList(10000);
                 if (cancelled) return;
 
-                const serverChats: Chat[] = userChats.map((item) => {
+                const serverChats: ChatWithMembers[] = userChats.map((item) => {
                     const id = `${item.type}-${item.name}`;
                     const previous = initialSaved.chats.find(
                         (chat) =>
@@ -169,18 +199,22 @@ const GeneralApp = () => {
                         online: previous?.online || false,
                         pinned: previous?.pinned,
                         muted: previous?.muted,
+                        members: previous?.members,
                         messages: previous?.messages || [],
                     };
                 });
 
                 // GET_USER_LIST của server trả cả người dùng/phòng của người khác,
                 // nên chỉ giữ chat đã có trên máy này và cập nhật thông tin từ server.
-                const serverChatsById = new Map<string, Chat>(
-                    serverChats.map((chat): [string, Chat] => [chat.id, chat]),
+                const serverChatsById = new Map<string, ChatWithMembers>(
+                    serverChats.map(
+                        (chat): [string, ChatWithMembers] => [chat.id, chat],
+                    ),
                 );
+
                 // Giữ phòng đã lưu (chỉ phòng đã xác minh là thành viên mới được lưu) và chat 1-1 đã có tin nhắn.
                 // Danh sách server chỉ có chat gần đây nên không được dùng để xóa phòng đã lưu.
-                const mergedChats = initialSaved.chats
+                const mergedChats: ChatWithMembers[] = initialSaved.chats
                     .filter(
                         (chat) =>
                             chat.chatType === 1 ||
@@ -212,8 +246,7 @@ const GeneralApp = () => {
                             (chat.name.trim().toLowerCase() === friendName ||
                                 chat.name.trim().toLowerCase() ===
                                 friendUsername ||
-                                chat.id ===
-                                `0-${selectedFriend.chatId}`),
+                                chat.id === `0-${selectedFriend.chatId}`),
                     );
 
                     if (!selectedChat) {
@@ -244,15 +277,25 @@ const GeneralApp = () => {
                 setActiveId(nextActiveId);
                 setHasLoaded(true);
 
-                // Xác minh từng chat trong danh sách chung của server rồi mới thêm vào:
-                // phòng phải là phòng mình tham gia, chat 1-1 phải có tin nhắn giữa hai người.
+                // Xác minh chat cá nhân mới và tải thành viên của từng nhóm từ server.
                 const currentUserName = user.trim().toLowerCase();
-                const knownIds = new Set(mergedChats.map((chat) => chat.id));
 
                 void (async () => {
                     for (const serverChat of serverChats) {
                         if (cancelled) return;
-                        if (knownIds.has(serverChat.id)) continue;
+
+                        const existingChat = mergedChats.find(
+                            (chat) => chat.id === serverChat.id,
+                        );
+
+                        // Chat cá nhân đã có thì không cần tải lại lịch sử ở bước xác minh.
+                        // Group vẫn tải lịch sử để lấy danh sách thành viên mới nhất.
+                        if (
+                            existingChat &&
+                            serverChat.chatType !== 1
+                        ) {
+                            continue;
+                        }
 
                         try {
                             const history = await getChatHistory(
@@ -277,7 +320,7 @@ const GeneralApp = () => {
                                     String(history.own ?? "")
                                         .trim()
                                         .toLowerCase() === currentUserName ||
-                                    history.user.some(
+                                    (history.user ?? []).some(
                                         (member) =>
                                             member.name.trim().toLowerCase() ===
                                             currentUserName,
@@ -286,10 +329,21 @@ const GeneralApp = () => {
                                 if (!isMember) continue;
                             }
 
-                            const verifiedMessages: Message[] = history.chatMess.map(
-                                (item) => {
+                            const members =
+                                serverChat.chatType === 1
+                                    ? getGroupMembers(
+                                        history.own,
+                                        history.user,
+                                        user,
+                                    )
+                                    : undefined;
+
+                            const verifiedMessages: Message[] =
+                                history.chatMess.map((item) => {
                                     const createAt = item.createAt ?? "";
-                                    const date = new Date(createAt.replace(" ", "T"));
+                                    const date = new Date(
+                                        createAt.replace(" ", "T"),
+                                    );
 
                                     return {
                                         id: String(item.id),
@@ -305,27 +359,47 @@ const GeneralApp = () => {
                                                 minute: "2-digit",
                                             }),
                                     };
-                                },
-                            );
+                                });
+
                             const latest =
                                 verifiedMessages[verifiedMessages.length - 1];
 
-                            setChats((current) =>
-                                current.some((chat) => chat.id === serverChat.id)
-                                    ? current
-                                    : [
-                                        ...current,
-                                        {
-                                            ...serverChat,
-                                            messages: verifiedMessages,
-                                            last_message:
-                                                latest?.text ?? serverChat.last_message,
-                                        },
-                                    ],
-                            );
+                            setChats((current) => {
+                                const existing = current.some(
+                                    (chat) => chat.id === serverChat.id,
+                                );
+
+                                if (existing) {
+                                    return current.map((chat) =>
+                                        chat.id === serverChat.id
+                                            ? {
+                                                ...chat,
+                                                members:
+                                                    members ?? chat.members,
+                                            }
+                                            : chat,
+                                    );
+                                }
+
+                                return [
+                                    ...current,
+                                    {
+                                        ...serverChat,
+                                        members,
+                                        messages: verifiedMessages,
+                                        last_message:
+                                            latest?.text ??
+                                            serverChat.last_message,
+                                    },
+                                ];
+                            });
                         } catch {
                             // Không phải chat của mình (ví dụ chưa tham gia phòng): bỏ qua.
                         }
+                    }
+
+                    if (!cancelled) {
+                        setPresenceVersion((version) => version + 1);
                     }
                 })();
             } catch (error) {
@@ -354,6 +428,132 @@ const GeneralApp = () => {
             cancelled = true;
         };
     }, []);
+
+    // Kiểm tra trạng thái cá nhân và trạng thái thành viên trong nhóm.
+    useEffect(() => {
+        if (!hasLoaded) return;
+
+        let cancelled = false;
+        let refreshing = false;
+
+        const refreshPresence = async () => {
+            if (refreshing) return;
+            refreshing = true;
+
+            try {
+                const currentUser = getCurrentUser().trim().toLowerCase();
+                const currentChats = chatsRef.current;
+                const targets = new Map<string, string>();
+
+                const addTarget = (username: string) => {
+                    const cleanName = username.trim();
+                    const normalizedName = cleanName.toLowerCase();
+
+                    if (cleanName && !targets.has(normalizedName)) {
+                        targets.set(normalizedName, cleanName);
+                    }
+                };
+
+                currentChats.forEach((chat) => {
+                    if (chat.chatType === 1) {
+                        (chat.members ?? []).forEach(addTarget);
+                    } else if (chat.chatType === 0) {
+                        addTarget(chat.chatTarget || chat.name);
+                    }
+                });
+
+                const statuses = new Map<string, boolean>();
+
+                // checkUserOnline xếp hàng request vì phản hồi API không có tên user.
+                await Promise.all(
+                    [...targets.entries()].map(async ([normalizedName, name]) => {
+                        try {
+                            const online = await checkUserOnline(name, 5000);
+                            statuses.set(normalizedName, online);
+                        } catch (error) {
+                            console.warn(
+                                `Không kiểm tra được trạng thái của ${name}:`,
+                                error,
+                            );
+                        }
+                    }),
+                );
+
+                if (cancelled) return;
+
+                setChats((current) =>
+                    current.map((chat) => {
+                        if (chat.chatType === 1) {
+                            // Chưa có danh sách thành viên thì chưa thể tính trạng thái nhóm.
+                            if (chat.members === undefined) return chat;
+
+                            const members = [
+                                ...new Set(
+                                    chat.members
+                                        .map((member) =>
+                                            member.trim().toLowerCase(),
+                                        )
+                                        .filter(Boolean),
+                                ),
+                            ];
+
+                            if (members.length === 0) return chat;
+
+                            const hasOnlineMember = members.some(
+                                (member) => statuses.get(member) === true,
+                            );
+
+                            if (hasOnlineMember) {
+                                return { ...chat, online: true };
+                            }
+
+                            // Nếu có request lỗi thì giữ trạng thái cũ,
+                            // tránh đổi thành Offline chỉ vì API timeout.
+                            const allMembersChecked = members.every((member) =>
+                                statuses.has(member),
+                            );
+
+                            if (!allMembersChecked) return chat;
+
+                            return { ...chat, online: false };
+                        }
+
+                        if (chat.chatType === 0) {
+                            const target = (
+                                chat.chatTarget || chat.name
+                            )
+                                .trim()
+                                .toLowerCase();
+
+                            if (!statuses.has(target)) return chat;
+
+                            return {
+                                ...chat,
+                                online: statuses.get(target) === true,
+                            };
+                        }
+
+                        // Giữ nguyên trạng thái chat chưa xác định loại.
+                        void currentUser;
+                        return chat;
+                    }),
+                );
+            } finally {
+                refreshing = false;
+            }
+        };
+
+        void refreshPresence();
+
+        const intervalId = window.setInterval(() => {
+            void refreshPresence();
+        }, 30000);
+
+        return () => {
+            cancelled = true;
+            window.clearInterval(intervalId);
+        };
+    }, [hasLoaded, presenceVersion]);
 
     useEffect(() => {
         if (!hasLoaded || !activeId) return;
@@ -390,11 +590,17 @@ const GeneralApp = () => {
                 if (cancelled) return;
 
                 const currentUser = user.trim().toLowerCase();
+                const members =
+                    selectedChat.chatType === 1
+                        ? getGroupMembers(
+                            history.own,
+                            history.user,
+                            user,
+                        )
+                        : undefined;
 
                 const messages: Message[] = history.chatMess.map((item) => {
-                    const date = new Date(
-                        item.createAt.replace(" ", "T"),
-                    );
+                    const date = new Date(item.createAt.replace(" ", "T"));
                     const time = Number.isNaN(date.getTime())
                         ? item.createAt
                         : date.toLocaleTimeString("vi-VN", {
@@ -420,8 +626,12 @@ const GeneralApp = () => {
                     current.map((chat) => {
                         if (chat.id !== selectedChat.id) return chat;
 
-                        // Server chưa có tin nào thì giữ tin đang có trên máy, không ghi đè bằng danh sách rỗng.
-                        if (messages.length === 0) return chat;
+                        // Server chưa có tin nào thì giữ tin đang có trên máy, cập nhật thành viên nhóm.
+                        if (messages.length === 0) {
+                            return chat.chatType === 1
+                                ? { ...chat, members: members ?? chat.members }
+                                : chat;
+                        }
 
                         // Giữ lại tin mới đến trong lúc API đang tải lịch sử.
                         const arrivedWhileLoading = chat.messages.filter(
@@ -438,6 +648,10 @@ const GeneralApp = () => {
 
                         return {
                             ...chat,
+                            members:
+                                chat.chatType === 1
+                                    ? members ?? chat.members
+                                    : chat.members,
                             messages: mergedMessages,
                             last_message:
                                 latestMessage?.text ?? chat.last_message,
@@ -445,6 +659,10 @@ const GeneralApp = () => {
                         };
                     }),
                 );
+
+                if (members) {
+                    setPresenceVersion((version) => version + 1);
+                }
             } catch (error) {
                 if (!cancelled) {
                     setHistoryError(
@@ -491,8 +709,7 @@ const GeneralApp = () => {
                 return;
             }
 
-            const chatType: 0 | 1 =
-                data.type === 1 ? 1 : 0;
+            const chatType: 0 | 1 = data.type === 1 ? 1 : 0;
             const senderName = data.name.trim();
             const recipientName = data.to.trim();
             const messageText = data.mes;
@@ -507,8 +724,7 @@ const GeneralApp = () => {
             // Tin nhắn 1-1 phải được gửi đến tài khoản đang đăng nhập.
             if (chatType === 0 && recipient !== currentUser) return;
 
-            const target =
-                chatType === 1 ? recipientName : senderName;
+            const target = chatType === 1 ? recipientName : senderName;
             const normalizedTarget = target.toLowerCase();
 
             if (!normalizedTarget) return;
@@ -544,6 +760,7 @@ const GeneralApp = () => {
                         chat.id === matchingChat.id
                             ? {
                                 ...chat,
+                                online: true,
                                 last_message: messageText,
                                 time,
                                 lastActivityAt: timestamp,
@@ -566,7 +783,7 @@ const GeneralApp = () => {
                 const newChatId = `${chatType}-${target}`;
                 const isActive = newChatId === activeId;
 
-                const newChat: Chat = {
+                const newChat: ChatWithMembers = {
                     id: newChatId,
                     chatType,
                     chatTarget: target,
@@ -576,7 +793,7 @@ const GeneralApp = () => {
                     time,
                     lastActivityAt: timestamp,
                     unread: isActive ? 0 : 1,
-                    online: false,
+                    online: true,
                     messages: [incomingMessage],
                 };
 
@@ -593,7 +810,7 @@ const GeneralApp = () => {
         setActiveId(id);
         setChats((current) =>
             current.map((chat) =>
-                chat.id === id ? {...chat, unread: 0} : chat,
+                chat.id === id ? { ...chat, unread: 0 } : chat,
             ),
         );
     };
@@ -627,6 +844,10 @@ const GeneralApp = () => {
                     chat.id === activeId
                         ? {
                             ...chat,
+                            online:
+                                chat.chatType === 1
+                                    ? true
+                                    : chat.online,
                             last_message: cleanText,
                             time,
                             lastActivityAt: Date.now(),
@@ -648,7 +869,7 @@ const GeneralApp = () => {
         setChats((current) =>
             current.map((chat) =>
                 chat.id === activeId
-                    ? {...chat, pinned: !chat.pinned}
+                    ? { ...chat, pinned: !chat.pinned }
                     : chat,
             ),
         );
@@ -657,7 +878,7 @@ const GeneralApp = () => {
         setChats((current) =>
             current.map((chat) =>
                 chat.id === activeId
-                    ? {...chat, muted: !chat.muted}
+                    ? { ...chat, muted: !chat.muted }
                     : chat,
             ),
         );
@@ -713,9 +934,7 @@ const GeneralApp = () => {
                 ) : active &&
                 historyError &&
                 active.messages.length === 0 ? (
-                    <div className="conversation-empty">
-                        {historyError}
-                    </div>
+                    <div className="conversation-empty">{historyError}</div>
                 ) : active ? (
                     <Conversation
                         chat={active}

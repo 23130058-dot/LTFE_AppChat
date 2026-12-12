@@ -1,19 +1,43 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-
-import {faComments, faMessage, faUserGroup, faGear, faSun, faMoon, faRightFromBracket} from "@fortawesome/free-solid-svg-icons";
-
+import {
+    faComments,
+    faMessage,
+    faUserGroup,
+    faGear,
+    faSun,
+    faMoon,
+    faRightFromBracket,
+} from "@fortawesome/free-solid-svg-icons";
 import "./Sidebar.scss";
 import { NavLink, useNavigate } from "react-router-dom";
 import { logout } from "../../../services/useChatApi";
+import {
+    getCurrentProfile,
+    getCurrentUser,
+    PROFILE_UPDATED_EVENT,
+} from "../../../services/profileStorage";
 
 function Sidebar() {
     const [isDarkMode, setIsDarkMode] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const [profile, setProfile] = useState(() => getCurrentProfile());
     const navigate = useNavigate();
 
-    //Dang xuat: Gửi request LOGOUT tới sv, xoá phiên đăng nhập hiện tại và trở về trang đăng nhập
+    useEffect(() => {
+        const refreshProfile = () => {
+            setProfile(getCurrentProfile());
+        };
+
+        window.addEventListener(PROFILE_UPDATED_EVENT, refreshProfile);
+        window.addEventListener("storage", refreshProfile);
+
+        return () => {
+            window.removeEventListener(PROFILE_UPDATED_EVENT, refreshProfile);
+            window.removeEventListener("storage", refreshProfile);
+        };
+    }, []);
+
     const handleLogout = async () => {
         if (isLoggingOut) return;
         if (!window.confirm("Bạn có muốn đăng xuất?")) return;
@@ -23,9 +47,18 @@ function Sidebar() {
         navigate("/auth/login", { replace: true });
     };
 
+    const avatarName = profile?.name || getCurrentUser();
+    const initials =
+        avatarName
+            .split(/\s+/)
+            .filter(Boolean)
+            .slice(-2)
+            .map((word) => word[0])
+            .join("")
+            .toUpperCase() || "U";
+
     return (
         <aside className="sidebar">
-
             {/*logo*/}
             <div className="sidebar__logo">
                 <FontAwesomeIcon icon={faComments} />
@@ -57,22 +90,20 @@ function Sidebar() {
 
                 <NavLink
                     to="/settings"
-                    className={({ isActive }) => `sidebar__nav-item ${isActive ? "active" : ""}`}
+                    className={({ isActive }) =>
+                        `sidebar__nav-item ${isActive ? "active" : ""}`
+                    }
                     title="Cài đặt"
                 >
                     <FontAwesomeIcon icon={faGear} />
                 </NavLink>
-
             </nav>
 
             {/* Bottom actions */}
             <div className="sidebar__bottom">
-
                 {/* Theme Switch */}
                 <button
-                    className={`sidebar__theme-switch ${
-                        isDarkMode ? "dark" : ""
-                    }`}
+                    className={`sidebar__theme-switch ${isDarkMode ? "dark" : ""}`}
                     onClick={() => setIsDarkMode(!isDarkMode)}
                     title="Chuyển đổi giao diện"
                     aria-label="Chuyển đổi giao diện"
@@ -103,14 +134,27 @@ function Sidebar() {
                 {/* User Avatar */}
                 <button
                     className="sidebar__avatar"
-                    title="Tài khoản của tôi"
+                    title={profile?.name || "Tài khoản của tôi"}
+                    aria-label={profile?.name || "Tài khoản của tôi"}
                 >
-                    TN
+                    {profile?.avatarUrl ? (
+                        <img
+                            src={profile.avatarUrl}
+                            alt=""
+                            aria-hidden="true"
+                            style={{
+                                width: "100%",
+                                height: "100%",
+                                borderRadius: "50%",
+                                objectFit: "cover",
+                            }}
+                        />
+                    ) : (
+                        initials
+                    )}
                     <span className="sidebar__online-status"></span>
                 </button>
-
             </div>
-
         </aside>
     );
 }

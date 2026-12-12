@@ -7,8 +7,6 @@ import {
     BellSlash,
     PushPin,
     CaretDown,
-    Image,
-    FileText,
     Link,
     Warning,
     Trash,
@@ -26,7 +24,6 @@ interface Props {
     onLeave?: () => void;
 }
 
-//nut tron co nhan ben duoi (Biet danh, Tat thong bao, Ghim)
 interface ActionProps {
     icon: ReactNode;
     label: string;
@@ -41,33 +38,63 @@ const QuickAction = ({ icon, label, active, onClick }: ActionProps) => (
     </button>
 );
 
-//muc co the thu gon: Anh/Video, File, Link. Hien tai chi de khung, chua co du lieu that.
 interface SectionProps {
     icon: ReactNode;
     title: string;
-    emptyText: string;
+    content: ReactNode;
 }
 
-const InfoSection = ({ icon, title, emptyText }: SectionProps) => {
+const InfoSection = ({ icon, title, content }: SectionProps) => {
     const [open, setOpen] = useState(true);
 
     return (
         <section className="info-section">
-            <button className="info-section-head" onClick={() => setOpen(!open)} aria-expanded={open}>
+            <button
+                className="info-section-head"
+                onClick={() => setOpen(!open)}
+                aria-expanded={open}
+            >
                 <span className="info-section-icon">{icon}</span>
                 <span className="info-section-title">{title}</span>
                 <CaretDown className={`info-section-caret ${open ? "open" : ""}`} />
             </button>
 
-            {open && <p className="info-section-empty">{emptyText}</p>}
+            {open && content}
         </section>
     );
 };
 
+const extractLinks = (chat: Chat): string[] => {
+    const linkPattern = /\b(?:https?:\/\/|www\.)[^\s<>"']+/gi;
+
+    const links = chat.messages.flatMap((message) => {
+        const matches = message.text.match(linkPattern) ?? [];
+
+        return matches
+            .map((url) => url.replace(/[.,!?;:)]+$/g, ""))
+            .filter(Boolean);
+    });
+
+    return [...new Set(links)];
+};
+
 //bang thong tin hoi thoai (ben phai khung chat) - hien tai cho hoi thoai ca nhan
-const ConversationInfo = ({ chat, onClose, onTogglePin, onToggleMute, onDelete, onLeave }: Props) => {
+const ConversationInfo = ({
+                              chat,
+                              onClose,
+                              onTogglePin,
+                              onToggleMute,
+                              onDelete,
+                              onLeave,
+                          }: Props) => {
+    const sharedLinks = extractLinks(chat);
+
     const handleDelete = () => {
-        if (window.confirm(`Xóa cuộc trò chuyện với ${chat.name}? Hành động này không thể hoàn tác.`)) {
+        if (
+            window.confirm(
+                `Xóa cuộc trò chuyện với ${chat.name}? Hành động này không thể hoàn tác.`,
+            )
+        ) {
             onDelete();
         }
     };
@@ -82,7 +109,12 @@ const ConversationInfo = ({ chat, onClose, onTogglePin, onToggleMute, onDelete, 
         <aside className="info-panel">
             <header className="info-header">
                 <h3>Thông tin hội thoại</h3>
-                <button className="icon-btn" onClick={onClose} title="Đóng" aria-label="Đóng">
+                <button
+                    className="icon-btn"
+                    onClick={onClose}
+                    title="Đóng"
+                    aria-label="Đóng"
+                >
                     <X />
                 </button>
             </header>
@@ -95,20 +127,33 @@ const ConversationInfo = ({ chat, onClose, onTogglePin, onToggleMute, onDelete, 
                         {chat.online && <span className="status-online" />}
                     </div>
                     <div className="info-name">{chat.name}</div>
-                    <div className="info-status">{chat.online ? "Online" : "Offline"}</div>
+                    <div className="info-status">
+                        {chat.online ? "Online" : "Offline"}
+                    </div>
                 </div>
 
                 {/* cac nut nhanh */}
                 <div className="info-actions">
                     <QuickAction icon={<PencilSimple size={20} />} label="Biệt danh" />
                     <QuickAction
-                        icon={chat.muted ? <BellSlash size={20} weight="fill" /> : <Bell size={20} />}
+                        icon={
+                            chat.muted ? (
+                                <BellSlash size={20} weight="fill" />
+                            ) : (
+                                <Bell size={20} />
+                            )
+                        }
                         label={chat.muted ? "Bật thông báo" : "Tắt thông báo"}
                         active={chat.muted}
                         onClick={onToggleMute}
                     />
                     <QuickAction
-                        icon={<PushPin size={20} weight={chat.pinned ? "fill" : "regular"} />}
+                        icon={
+                            <PushPin
+                                size={20}
+                                weight={chat.pinned ? "fill" : "regular"}
+                            />
+                        }
                         label={chat.pinned ? "Bỏ ghim" : "Ghim trò chuyện"}
                         active={chat.pinned}
                         onClick={onTogglePin}
@@ -117,10 +162,30 @@ const ConversationInfo = ({ chat, onClose, onTogglePin, onToggleMute, onDelete, 
 
                 <div className="info-divider" />
 
-                {/* anh/video, file, link (chua co du lieu that) */}
-                <InfoSection icon={<Image size={20} />} title="Ảnh/Video" emptyText="Chưa có ảnh/video nào được chia sẻ" />
-                <InfoSection icon={<FileText size={20} />} title="File" emptyText="Chưa có file nào được chia sẻ" />
-                <InfoSection icon={<Link size={20} />} title="Link" emptyText="Chưa có link nào được chia sẻ" />
+                {/* link */}
+                <InfoSection
+                    icon={<Link size={20} />}
+                    title="Link"
+                    content={
+                        sharedLinks.length > 0 ? (
+                            sharedLinks.map((url) => (
+                                <p className="info-section-empty" key={url}>
+                                    <a
+                                        href={url.startsWith("www.") ? `https://${url}` : url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        {url}
+                                    </a>
+                                </p>
+                            ))
+                        ) : (
+                            <p className="info-section-empty">
+                                Chưa có link nào được chia sẻ
+                            </p>
+                        )
+                    }
+                />
 
                 <div className="info-divider" />
 
@@ -130,12 +195,14 @@ const ConversationInfo = ({ chat, onClose, onTogglePin, onToggleMute, onDelete, 
                         <Warning size={20} />
                         <span>Báo cáo</span>
                     </button>
+
                     {chat.chatType === 1 && onLeave && (
                         <button className="info-row danger" onClick={handleLeave}>
                             <SignOut size={20} />
                             <span>Rời phòng</span>
                         </button>
                     )}
+
                     <button className="info-row danger" onClick={handleDelete}>
                         <Trash size={20} />
                         <span>Xóa cuộc trò chuyện</span>
@@ -145,4 +212,5 @@ const ConversationInfo = ({ chat, onClose, onTogglePin, onToggleMute, onDelete, 
         </aside>
     );
 };
+
 export default ConversationInfo;
