@@ -172,13 +172,20 @@ const GeneralApp = () => {
                     };
                 });
 
-                const serverIds = new Set(
-                    serverChats.map((chat) => chat.id),
+                // GET_USER_LIST của server trả cả người dùng/phòng của người khác,
+                // nên chỉ giữ chat đã có trên máy này và cập nhật thông tin từ server.
+                const serverChatsById = new Map<string, Chat>(
+                    serverChats.map((chat): [string, Chat] => [chat.id, chat]),
                 );
-                const localOnlyChats = initialSaved.chats.filter(
-                    (chat) => !serverIds.has(chat.id),
-                );
-                const mergedChats = [...localOnlyChats, ...serverChats];
+                // Giữ phòng đã lưu (chỉ phòng đã xác minh là thành viên mới được lưu) và chat 1-1 đã có tin nhắn.
+                // Danh sách server chỉ có chat gần đây nên không được dùng để xóa phòng đã lưu.
+                const mergedChats = initialSaved.chats
+                    .filter(
+                        (chat) =>
+                            chat.chatType === 1 ||
+                            (chat.chatType === 0 && chat.messages.length > 0),
+                    )
+                    .map((chat) => serverChatsById.get(chat.id) ?? chat);
 
                 const selectedFriend = (
                     location.state as AppLocationState | null
@@ -235,6 +242,90 @@ const GeneralApp = () => {
                 setChats(mergedChats);
                 setActiveId(nextActiveId);
                 setHasLoaded(true);
+
+                // Xác minh từng chat trong danh sách chung của server rồi mới thêm vào:
+                // phòng phải là phòng mình tham gia, chat 1-1 phải có tin nhắn giữa hai người.
+                const currentUserName = user.trim().toLowerCase();
+                const knownIds = new Set(mergedChats.map((chat) => chat.id));
+
+                void (async () => {
+                    for (const serverChat of serverChats) {
+                        if (cancelled) return;
+                        if (knownIds.has(serverChat.id)) continue;
+
+                        try {
+                            const history = await getChatHistory(
+                                serverChat.chatTarget || serverChat.name,
+                                1,
+                                5000,
+                                serverChat.chatType,
+                            );
+                            if (cancelled) return;
+
+                            if (
+                                serverChat.chatType === 0 &&
+                                history.chatMess.length === 0
+                            ) {
+                                continue;
+                            }
+
+                            // Server cho đọc lịch sử cả phòng mình không tham gia,
+                            // nên phải là chủ phòng hoặc có trong danh sách thành viên.
+                            if (serverChat.chatType === 1) {
+                                const isMember =
+                                    String(history.own ?? "")
+                                        .trim()
+                                        .toLowerCase() === currentUserName ||
+                                    history.user.some(
+                                        (member) =>
+                                            member.name.trim().toLowerCase() ===
+                                            currentUserName,
+                                    );
+
+                                if (!isMember) continue;
+                            }
+
+                            const verifiedMessages: Message[] = history.chatMess.map(
+                                (item) => {
+                                    const createAt = item.createAt ?? "";
+                                    const date = new Date(createAt.replace(" ", "T"));
+
+                                    return {
+                                        id: String(item.id),
+                                        text: item.mes,
+                                        incoming:
+                                            item.name.trim().toLowerCase() !==
+                                            currentUserName,
+                                        time: Number.isNaN(date.getTime())
+                                            ? createAt
+                                            : date.toLocaleTimeString("vi-VN", {
+                                                hour: "2-digit",
+                                                minute: "2-digit",
+                                            }),
+                                    };
+                                },
+                            );
+                            const latest =
+                                verifiedMessages[verifiedMessages.length - 1];
+
+                            setChats((current) =>
+                                current.some((chat) => chat.id === serverChat.id)
+                                    ? current
+                                    : [
+                                        ...current,
+                                        {
+                                            ...serverChat,
+                                            messages: verifiedMessages,
+                                            last_message:
+                                                latest?.text ?? serverChat.last_message,
+                                        },
+                                    ],
+                            );
+                        } catch {
+                            // Không phải chat của mình (ví dụ chưa tham gia phòng): bỏ qua.
+                        }
+                    }
+                })();
             } catch (error) {
                 if (!cancelled) {
                     const message =
@@ -291,6 +382,7 @@ const GeneralApp = () => {
                     selectedChat.chatTarget || selectedChat.name,
                     1,
                     10000,
+                    selectedChat.chatType,
                 );
 
                 if (cancelled) return;
@@ -324,6 +416,9 @@ const GeneralApp = () => {
                 setChats((current) =>
                     current.map((chat) => {
                         if (chat.id !== selectedChat.id) return chat;
+
+                        // Server chưa có tin nào thì giữ tin đang có trên máy, không ghi đè bằng danh sách rỗng.
+                        if (messages.length === 0) return chat;
 
                         // Giữ lại tin mới đến trong lúc API đang tải lịch sử.
                         const arrivedWhileLoading = chat.messages.filter(
@@ -461,6 +556,9 @@ const GeneralApp = () => {
                     );
                 }
 
+                // Không tự tạo phòng lạ khi nhận broadcast từ phòng mình không có trong danh sách.
+                if (chatType === 1) return current;
+
                 const newChatId = `${chatType}-${target}`;
                 const isActive = newChatId === activeId;
 
@@ -469,10 +567,7 @@ const GeneralApp = () => {
                     chatType,
                     chatTarget: target,
                     name: target,
-                    avatar_url:
-                        chatType === 1
-                            ? "https://i.pravatar.cc/100?img=15"
-                            : "https://i.pravatar.cc/100?img=1",
+                    avatar_url: "https://i.pravatar.cc/100?img=1",
                     last_message: messageText,
                     time,
                     lastActivityAt: timestamp,
