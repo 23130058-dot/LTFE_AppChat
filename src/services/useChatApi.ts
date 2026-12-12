@@ -4,7 +4,8 @@ import { clearCurrentUser, clearLoginCode, getCurrentUser, getLoginCode, } from 
 //Cac ham goi API cua sv chat:
 const CHECK_USER_ONLINE_REQUEST = "CHAT_CHECK_USER_ONLINE";
 const CHECK_USER_ONLINE_RESPONSE = "CHECK_USER_ONLINE";
-const EXIST_REQUEST = "CHAT_CHECK_USER_EXIST";
+
+const EXIST_REQUEST = "CHECK_USER_EXIST";
 const EXIST_RESPONSE = "CHECK_USER_EXIST";
 
 interface CheckOnlineResponse {
@@ -595,21 +596,39 @@ export function sendChat(
     return request;
 }
 
-//Hàm gửi request đến server để kiểm tra tài khoản người dùng tìm kiếm có tồn tại không
 function requestCheckExist(user: string, timeoutMs: number): Promise<boolean> {
     return new Promise((resolve, reject) => {
         const off = onMessage((msg) => {
-            const res = msg as Partial<CheckOnlineResponse>;
+            const res = msg as Partial<CheckOnlineResponse> & { mes?: string };
+
+            // Server không hiểu event gửi đi: báo lỗi ngay thay vì chờ hết giờ.
+            if (res?.event === "ACTION_NOT_EXIT") {
+                clearTimeout(timer);
+                off();
+                reject(new Error(res.mes || "Server không hỗ trợ event này."));
+                return;
+            }
+
             if (res?.event !== EXIST_RESPONSE) return;
+
+            console.log("[CheckUserExist] Phản hồi gốc:", JSON.stringify(res));
+
             clearTimeout(timer);
             off();
-            if (res.status === "success") resolve(Boolean(res.data?.status));
-            else reject(new Error(`Kiểm tra người dùng thất bại: ${JSON.stringify(res)}`));
+
+            if (res.status === "success") {
+                const value = res.data?.status as unknown;
+                resolve(value === true || value === "true");
+            } else {
+                reject(new Error(res.mes || "Không kiểm tra được người dùng. Vui lòng thử lại."));
+            }
         });
+
         const timer = setTimeout(() => {
             off();
-            reject(new Error("Timeout"));
+            reject(new Error("Hết thời gian chờ server trả lời."));
         }, timeoutMs);
+
         send({ action: "onchat", data: { event: EXIST_REQUEST, data: { user } } });
     });
 }
