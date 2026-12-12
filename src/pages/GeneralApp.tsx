@@ -8,6 +8,7 @@ import ConversationInfo from "../components/Conversation/ConversationInfo.tsx";
 import {
     getChatHistory,
     getUserList,
+    leaveRoom,
     sendChat,
 } from "../services/useChatApi";
 import {
@@ -669,6 +670,22 @@ const GeneralApp = () => {
         setShowInfo(false);
     };
 
+    //Roi phong: goi OUT_ROOM, thanh cong moi go phong khoi danh sach.
+    const outTheRoomChat = async () => {
+        if (!active || active.chatType !== 1) return;
+
+        try {
+            await leaveRoom(active.chatTarget || active.name);
+            xoaChat();
+        } catch (error) {
+            window.alert(
+                error instanceof Error
+                    ? error.message
+                    : "Không thể rời phòng.",
+            );
+        }
+    };
+
     return (
         <div className="general-app">
             <ChatList
@@ -719,6 +736,7 @@ const GeneralApp = () => {
                     onTogglePin={ghimChat}
                     onToggleMute={tatThongBao}
                     onDelete={xoaChat}
+                    onLeave={outTheRoomChat}
                 />
             )}
         </div>
