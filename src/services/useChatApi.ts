@@ -124,6 +124,7 @@ export interface ApiChatMessage {
 
 export interface ChatHistory {
     name: string;
+    own?: string;
     user: Array<{
         id: number | string;
         name: string;
@@ -134,7 +135,7 @@ export interface ChatHistory {
 interface ChatHistoryResponse {
     status?: string;
     event?: string;
-    data?: ChatHistory;
+    data?: ChatHistory | ApiChatMessage[];
     mes?: string;
 }
 
@@ -144,6 +145,7 @@ function requestChatHistory(
     name: string,
     page: number,
     timeoutMs: number,
+    requestEvent: string,
 ): Promise<ChatHistory> {
     return new Promise((resolve, reject) => {
         let timer: ReturnType<typeof setTimeout> | undefined;
@@ -154,25 +156,77 @@ function requestChatHistory(
             // API có thể dùng GET_ROOM_CHAT_MES làm event khi trả lỗi.
             if (
                 response.event !== "CHAT_PEOPLE_GET_MES" &&
-                response.event !== "GET_ROOM_CHAT_MES"
+                response.event !== "GET_PEOPLE_CHAT_MES" &&
+                response.event !== "GET_ROOM_CHAT_MES" &&
+                response.event !== "ACTION_NOT_EXIT"
             ) {
                 return;
             }
 
+            // Server không có event này: báo lỗi ngay để thử event khác.
+            if (response.event === "ACTION_NOT_EXIT") {
+                if (timer) clearTimeout(timer);
+                unsubscribe();
+                reject(new Error(response.mes || "Server không hỗ trợ event này."));
+                return;
+            }
+
+            console.log("[ChatHistory] Phản hồi gốc:", requestEvent, JSON.stringify(response));
+
+            const data = response.data;
+            const target = name.trim().toLowerCase();
+
             // Bỏ qua phản hồi lịch sử thuộc cuộc trò chuyện khác.
-            if (response.data?.name && response.data.name !== name) {
+            // Phòng trả về object có name; chat 1-1 trả về mảng tin nhắn.
+            if (!Array.isArray(data) && data?.name && data.name !== name) {
+                return;
+            }
+
+            if (
+                Array.isArray(data) &&
+                data.length > 0 &&
+                !data.some(
+                    (item) =>
+                        item.name?.trim().toLowerCase() === target ||
+                        item.to?.trim().toLowerCase() === target,
+                )
+            ) {
                 return;
             }
 
             if (timer) clearTimeout(timer);
             unsubscribe();
 
-            if (
+            if (response.status === "success" && Array.isArray(data)) {
+                // Chat 1-1: server trả thẳng mảng tin nhắn.
+                resolve({ name, user: [], chatMess: data });
+            } else if (
                 response.status === "success" &&
-                response.data &&
-                Array.isArray(response.data.chatMess)
+                data &&
+                !Array.isArray(data) &&
+                Array.isArray(data.chatMess)
             ) {
-                resolve(response.data);
+                resolve(data);
+            } else if (
+                response.status === "success" &&
+                data &&
+                !Array.isArray(data) &&
+                Array.isArray(
+                    (data as unknown as { chatData?: ApiChatMessage[] }).chatData,
+                )
+            ) {
+                // Phòng trả về chủ phòng (own), thành viên (userList) và tin nhắn (chatData).
+                const room = data as unknown as {
+                    own?: string;
+                    userList?: ChatHistory["user"];
+                    chatData: ApiChatMessage[];
+                };
+                resolve({
+                    name,
+                    own: room.own,
+                    user: room.userList ?? data.user ?? [],
+                    chatMess: room.chatData,
+                });
             } else {
                 reject(
                     new Error(
@@ -190,7 +244,7 @@ function requestChatHistory(
         send({
             action: "onchat",
             data: {
-                event: "CHAT_PEOPLE_GET_MES",
+                event: requestEvent,
                 data: {
                     name,
                     page,
@@ -200,14 +254,55 @@ function requestChatHistory(
     });
 }
 
+// Tên event lấy lịch sử có thể khác với bảng API, nên thử lần lượt các event phù hợp.
+const HISTORY_EVENTS = [
+    "CHAT_PEOPLE_GET_MES",
+    "GET_PEOPLE_CHAT_MES",
+    "GET_ROOM_CHAT_MES",
+];
+
 export function getChatHistory(
     name: string,
     page = 1,
     timeoutMs = 5000,
+    chatType?: 0 | 1,
 ): Promise<ChatHistory> {
-    const request = historyQueue.then(() =>
-        requestChatHistory(name, page, timeoutMs),
-    );
+    const request = historyQueue.then(async () => {
+        // Phòng dùng GET_ROOM_CHAT_MES, chat 1-1 dùng GET_PEOPLE_CHAT_MES.
+        // Không thử event 1-1 cho phòng vì server có thể trả mảng rỗng thay vì lỗi.
+        const events =
+            chatType === 1
+                ? ["GET_ROOM_CHAT_MES", "CHAT_PEOPLE_GET_MES"]
+                : chatType === 0
+                    ? ["GET_PEOPLE_CHAT_MES", "CHAT_PEOPLE_GET_MES"]
+                    : HISTORY_EVENTS;
+        let lastError: unknown = new Error("Không lấy được lịch sử tin nhắn.");
+
+        for (const requestEvent of events) {
+            try {
+                const history = await requestChatHistory(
+                    name,
+                    page,
+                    timeoutMs,
+                    requestEvent,
+                );
+                console.log(
+                    "[ChatHistory] Event chạy được:",
+                    requestEvent,
+                    "| chat:",
+                    name,
+                    "| số tin:",
+                    history.chatMess.length,
+                );
+                return history;
+            } catch (error) {
+                console.warn("[ChatHistory] Event lỗi:", requestEvent, error);
+                lastError = error;
+            }
+        }
+
+        throw lastError;
+    });
 
     historyQueue = request.catch(() => undefined);
 
@@ -422,6 +517,8 @@ function requestSendChat(
 
             if (response.event !== "SEND_CHAT") return;
 
+            console.log("[SendChat] Phản hồi:", JSON.stringify(response));
+
             if (response.status === "error") {
                 if (timer) clearTimeout(timer);
                 unsubscribe();
@@ -447,10 +544,11 @@ function requestSendChat(
             resolve();
         });
 
+        // Server có thể không phản hồi lại cho người gửi: không có lỗi sau 1,5 giây thì coi là đã gửi.
         timer = setTimeout(() => {
             unsubscribe();
-            reject(new Error("Hết thời gian chờ phản hồi gửi tin nhắn."));
-        }, timeoutMs);
+            resolve();
+        }, Math.min(timeoutMs, 1500));
 
         send({
             action: "onchat",
