@@ -1,28 +1,23 @@
 import { useEffect, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-    faComments,
-    faMessage,
-    faUserGroup,
-    faGear,
-    faSun,
-    faMoon,
-    faRightFromBracket,
-} from "@fortawesome/free-solid-svg-icons";
+import {faComments, faMessage, faUserGroup, faGear, faSun, faMoon, faRightFromBracket,} from "@fortawesome/free-solid-svg-icons";
 import "./Sidebar.scss";
 import { NavLink, useNavigate } from "react-router-dom";
 import { logout } from "../../../services/useChatApi";
-import {
-    getCurrentProfile,
-    getCurrentUser,
-    PROFILE_UPDATED_EVENT,
-} from "../../../services/profileStorage";
+import {getCurrentProfile, getCurrentUser, PROFILE_UPDATED_EVENT,} from "../../../services/profileStorage";
 
 function Sidebar() {
-    const [isDarkMode, setIsDarkMode] = useState(false);
+    const [isDarkMode, setIsDarkMode] = useState(() =>
+        localStorage.getItem("chat-theme") === "dark"
+    );
     const [isLoggingOut, setIsLoggingOut] = useState(false);
     const [profile, setProfile] = useState(() => getCurrentProfile());
     const navigate = useNavigate();
+
+    useEffect(() => {
+        document.documentElement.setAttribute("data-theme", isDarkMode ? "dark" : "light");
+        localStorage.setItem("chat-theme", isDarkMode ? "dark" : "light");
+    }, [isDarkMode]);
 
     useEffect(() => {
         const refreshProfile = () => {

@@ -8,14 +8,7 @@ import type { ChatGroup, GroupMember } from "../../types/group";
 import FriendSearch from "../../components/Friends/FriendSearch";
 import FriendsList from "../../components/Friends/FriendList";
 import GroupList from "../../components/Groups/GroupList";
-import {
-    checkUserExist,
-    checkUserOnline,
-    createRoom,
-    getChatHistory,
-    getUserList,
-    joinRoom,
-} from "../../services/useChatApi";
+import {checkUserExist, checkUserOnline, createRoom, getChatHistory, getUserList, joinRoom,} from "../../services/useChatApi";
 import { ensureSocketAuthenticated } from "../../services/appChatSocket";
 import { getCurrentUser, getLoginCode } from "../../services/profileStorage";
 import "../../styles/friends-page.scss";

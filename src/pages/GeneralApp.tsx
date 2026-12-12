@@ -5,17 +5,8 @@ import type { Friend } from "../types/friend";
 import ChatList from "../components/ChatList";
 import Conversation from "../components/Conversation";
 import ConversationInfo from "../components/Conversation/ConversationInfo.tsx";
-import {
-    checkUserOnline,
-    getChatHistory,
-    getUserList,
-    leaveRoom,
-    sendChat,
-} from "../services/useChatApi";
-import {
-    ensureSocketAuthenticated,
-    onMessage,
-} from "../services/appChatSocket";
+import {checkUserOnline, getChatHistory, getUserList, leaveRoom, sendChat,} from "../services/useChatApi";
+import {ensureSocketAuthenticated, onMessage,} from "../services/appChatSocket";
 import { getCurrentUser, getLoginCode } from "../services/profileStorage";
 import "../styles/general-app.scss";
 

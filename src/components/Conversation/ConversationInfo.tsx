@@ -1,19 +1,6 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import {
-    X,
-    PencilSimple,
-    Bell,
-    BellSlash,
-    PushPin,
-    CaretDown,
-    Link,
-    Warning,
-    Trash,
-    SignOut,
-    Users,
-    Crown,
-} from "phosphor-react";
+import {X, PencilSimple, Bell, BellSlash, PushPin, CaretDown, Link, Warning, Trash, SignOut, Users, Crown,} from "phosphor-react";
 import type { Chat } from "../../types/chat";
 import { getCurrentUser, getProfile } from "../../services/profileStorage";
 import "../../styles/conservation-info.scss";
