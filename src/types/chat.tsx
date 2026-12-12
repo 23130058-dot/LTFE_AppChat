@@ -30,4 +30,8 @@ export interface Chat {
     messages: Message[];
     chatType?: 0 | 1;
     lastActivityAt?: number;
+    members?: string[];
+    owner?: string;
+    memberOnline?: Record<string, boolean>;
+
 }
