@@ -8,11 +8,14 @@ export interface StoredProfile {
     gender: ProfileGender;
     birthDate: string;
     bio: string;
+    avatarUrl?: string;
 }
 
 const LOGIN_CODE_KEY = "appchat_re_login_code";
 const PROFILE_PREFIX = 'appchat_profile_';
 const CURRENT_USER_KEY = 'appchat_current_user';
+
+export const PROFILE_UPDATED_EVENT = "appchat:profile-updated";
 
 function normalizeUsername(username: string): string {
     return username.trim().toLowerCase();
@@ -39,11 +42,11 @@ export function getProfile(username: string): StoredProfile | null {
 }
 
 export function setCurrentUser(username: string): void {
-    sessionStorage.setItem(CURRENT_USER_KEY, normalizeUsername(username));
+    localStorage.setItem(CURRENT_USER_KEY, normalizeUsername(username));
 }
 
 export function getCurrentUser(): string {
-    return sessionStorage.getItem(CURRENT_USER_KEY) || '';
+    return localStorage.getItem(CURRENT_USER_KEY) || '';
 }
 
 export function getCurrentProfile(): StoredProfile | null {
@@ -54,20 +57,24 @@ export function getCurrentProfile(): StoredProfile | null {
 export function saveCurrentProfile(profile: StoredProfile): void {
     saveRegisteredProfile(profile);
     setCurrentUser(profile.username);
+
+    if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event(PROFILE_UPDATED_EVENT));
+    }
 }
 
 export function clearCurrentUser(): void {
-    sessionStorage.removeItem(CURRENT_USER_KEY);
+    localStorage.removeItem(CURRENT_USER_KEY);
 }
 
 export function setLoginCode(code: string): void {
-    sessionStorage.setItem(LOGIN_CODE_KEY, code);
+    localStorage.setItem(LOGIN_CODE_KEY, code);
 }
 
 export function getLoginCode(): string {
-    return sessionStorage.getItem(LOGIN_CODE_KEY) || "";
+    return localStorage.getItem(LOGIN_CODE_KEY) || "";
 }
 
 export function clearLoginCode(): void {
-    sessionStorage.removeItem(LOGIN_CODE_KEY);
+    localStorage.removeItem(LOGIN_CODE_KEY);
 }
