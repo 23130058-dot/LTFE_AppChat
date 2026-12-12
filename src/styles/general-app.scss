@@ -92,8 +92,13 @@
   &.in { justify-content: flex-start; }
   &.out { justify-content: flex-end; }
 }
+.msg-col { display: flex; flex-direction: column; gap: 4px; max-width: 60%; }
+.msg-row.in .msg-col { align-items: flex-start; }
+.msg-row.out .msg-col { align-items: flex-end; }
+.msg-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; margin-right: 8px; align-self: flex-end; flex-shrink: 0; }
+.msg-sender { font-size: 12px; font-weight: 600; color: $text-muted; padding-left: 4px; }
 .msg {
-  max-width: 60%; padding: 10px 14px; border-radius: 12px;
+  max-width: 100%; padding: 10px 14px; border-radius: 12px;
   display: flex; flex-direction: column; gap: 8px;
   p { margin: 0; font-size: 14px; }
   &.in  { background: $bubble-in;  color: $bubble-in-text; }

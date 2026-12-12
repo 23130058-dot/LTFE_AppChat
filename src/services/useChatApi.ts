@@ -281,12 +281,19 @@ export function getChatHistory(
 
         for (const requestEvent of events) {
             try {
-                const history = await requestChatHistory(
+                const rawHistory = await requestChatHistory(
                     name,
                     page,
                     timeoutMs,
                     requestEvent,
                 );
+                // Sắp xếp theo id tăng dần: tin cũ ở trên, tin mới ở dưới dù server trả thứ tự nào.
+                const history: ChatHistory = {
+                    ...rawHistory,
+                    chatMess: [...rawHistory.chatMess].sort(
+                        (a, b) => (Number(a.id) || 0) - (Number(b.id) || 0),
+                    ),
+                };
                 console.log(
                     "[ChatHistory] Event chạy được:",
                     requestEvent,
