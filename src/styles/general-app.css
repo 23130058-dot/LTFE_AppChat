@@ -342,6 +342,7 @@
 }
 
 .chat-footer {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -360,6 +361,14 @@
 }
 .chat-footer .chat-input:focus {
   border-color: #FF7A00;
+}
+.chat-footer .emoji-panel {
+  position: absolute;
+  right: 16px;
+  bottom: calc(100% + 8px);
+  z-index: 10;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  border-radius: 12px;
 }
 .chat-footer .send-btn {
   width: 48px;

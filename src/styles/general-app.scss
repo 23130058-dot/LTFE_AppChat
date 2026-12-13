@@ -125,6 +125,7 @@
 }
 
 .chat-footer {
+  position: relative;
   display: flex; align-items: center; gap: 12px;
   padding: 16px; background: #fff; border-top: 1px solid $border;
 
@@ -133,6 +134,14 @@
     background: $bg-sidebar; color: $text-main; outline: none;
     &:focus { border-color: $primary; }
   }
+
+  .emoji-panel {
+    position: absolute; right: 16px; bottom: calc(100% + 8px);
+    z-index: 10;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+    border-radius: 12px;
+  }
+
   .send-btn {
     width: 48px; height: 48px; border: 0; border-radius: 12px; background: $primary; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
