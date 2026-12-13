@@ -499,8 +499,8 @@ const GeneralApp = () => {
                         .trim()
                         .toLowerCase();
 
-                    return target === key && chat.online !== online
-                        ? { ...chat, online }
+                    return target === key
+                        ? { ...chat, online, onlineCheckedAt: Date.now() }
                         : chat;
                 }
 
@@ -521,7 +521,12 @@ const GeneralApp = () => {
                             ? false
                             : chat.online;
 
-                    return { ...chat, memberOnline, online: groupOnline };
+                    return {
+                        ...chat,
+                        memberOnline,
+                        online: groupOnline,
+                        onlineCheckedAt: Date.now(),
+                    };
                 }
 
                 return chat;
@@ -590,13 +595,50 @@ const GeneralApp = () => {
 
         const intervalId = window.setInterval(() => {
             void refreshPresence();
-        }, 60000);
+        }, 20000);
+
+        // Quay lại tab thì cập nhật ngay, không chờ đến chu kỳ kế tiếp.
+        const handleFocus = () => {
+            void refreshPresence();
+        };
+        window.addEventListener("focus", handleFocus);
 
         return () => {
             cancelled = true;
             window.clearInterval(intervalId);
+            window.removeEventListener("focus", handleFocus);
         };
     }, [hasLoaded, presenceVersion]);
+
+    // Trạng thái online quá 90 giây không được xác nhận lại (lỗi mạng, server không trả lời...)
+    // thì coi là Offline, tránh giữ "Online" mãi dù người kia đã thoát.
+    useEffect(() => {
+        if (!hasLoaded) return;
+
+        const clearStalePresence = () => {
+            const now = Date.now();
+
+            setChats((current) =>
+                current.some(
+                    (chat) =>
+                        chat.online &&
+                        now - (chat.onlineCheckedAt ?? 0) > 90000,
+                )
+                    ? current.map((chat) =>
+                        chat.online &&
+                        now - (chat.onlineCheckedAt ?? 0) > 90000
+                            ? { ...chat, online: false }
+                            : chat,
+                    )
+                    : current,
+            );
+        };
+
+        clearStalePresence();
+        const intervalId = window.setInterval(clearStalePresence, 10000);
+
+        return () => window.clearInterval(intervalId);
+    }, [hasLoaded]);
 
     // Chat đang mở: kiểm tra ưu tiên và thường xuyên hơn (1-1: người kia, phòng: các thành viên).
     const activeChat = chats.find((chat) => chat.id === activeId);
@@ -634,11 +676,17 @@ const GeneralApp = () => {
         };
 
         checkActive();
-        const intervalId = window.setInterval(checkActive, 10000);
+        // Chat 1-1 kiểm tra mỗi 5 giây, phòng nhiều thành viên thì thưa hơn để không nghẽn hàng đợi.
+        const intervalId = window.setInterval(
+            checkActive,
+            activeTarget ? 5000 : 10000,
+        );
+        window.addEventListener("focus", checkActive);
 
         return () => {
             cancelled = true;
             window.clearInterval(intervalId);
+            window.removeEventListener("focus", checkActive);
         };
     }, [hasLoaded, activeId, activeMembersKey, activeTarget]);
 
@@ -859,6 +907,7 @@ const GeneralApp = () => {
                             ? {
                                 ...chat,
                                 online: true,
+                                onlineCheckedAt: timestamp,
                                 last_message: messageText,
                                 time,
                                 lastActivityAt: timestamp,
@@ -892,6 +941,7 @@ const GeneralApp = () => {
                     lastActivityAt: timestamp,
                     unread: isActive ? 0 : 1,
                     online: true,
+                    onlineCheckedAt: timestamp,
                     messages: [incomingMessage],
                 };
 

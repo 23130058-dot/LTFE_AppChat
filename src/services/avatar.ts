@@ -32,10 +32,15 @@ export function getUserAvatar(username: string): string {
     return getProfile(username)?.avatarUrl || createInitialAvatar(username);
 }
 
-// Chat 1-1 dùng ảnh trong cài đặt của người kia; phòng giữ ảnh riêng của phòng.
+// Chat 1-1 dùng ảnh trong cài đặt của người kia; phòng dùng ảnh mặc định chữ G
+// vì API chưa có chỗ lưu ảnh của phòng.
 export function getChatAvatar(chat: Chat): string {
     if (chat.chatType === 0) {
         return getUserAvatar(chat.chatTarget || chat.name);
+    }
+
+    if (chat.chatType === 1) {
+        return createInitialAvatar("G");
     }
 
     return chat.avatar_url;
