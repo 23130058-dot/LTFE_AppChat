@@ -22,7 +22,11 @@ function requestCheckOnline(user: string, timeoutMs: number): Promise<boolean> {
 
             clearTimeout(timer);
             off();
-            if (res.status === "success") resolve(Boolean(res.data?.status));
+            if (res.status === "success") {
+                const value = res.data?.status as unknown;
+                console.log("[CheckOnline]", user, JSON.stringify(res.data));
+                resolve(value === true || value === "true");
+            }
             else reject(new Error(`Kiem tra nguoi dung online that bai: ${JSON.stringify(res)}`));
         });
 
@@ -36,26 +40,80 @@ function requestCheckOnline(user: string, timeoutMs: number): Promise<boolean> {
 }
 
 //Phan hoi cua server khong kem ten user, nen phai gui lan luot tung yeu cau (xep hang) de khong bi nham ket qua cua nguoi nay sang nguoi kia.
-let queue: Promise<unknown> = Promise.resolve();
+interface OnlineTask {
+    user: string;
+    timeoutMs: number;
+    waiters: Array<{
+        resolve: (value: boolean) => void;
+        reject: (reason: unknown) => void;
+    }>;
+}
 
+const onlineTasks: OnlineTask[] = [];
+let onlineRunning = false;
+
+async function runOnlineTasks(): Promise<void> {
+    if (onlineRunning) return;
+    onlineRunning = true;
+
+    try {
+        while (onlineTasks.length > 0) {
+            const task = onlineTasks.shift()!;
+
+            try {
+                const currentUser = getCurrentUser();
+                const code = getLoginCode();
+
+                if (!currentUser || !code) {
+                    throw new Error("Bạn cần đăng nhập để kiểm tra trạng thái online.");
+                }
+
+                await ensureSocketAuthenticated(currentUser, code);
+                const online = await requestCheckOnline(task.user, task.timeoutMs);
+                task.waiters.forEach((waiter) => waiter.resolve(online));
+            } catch (error) {
+                task.waiters.forEach((waiter) => waiter.reject(error));
+            }
+        }
+    } finally {
+        onlineRunning = false;
+    }
+}
+
+// priority = true: yêu cầu được xếp lên đầu hàng đợi (dùng cho chat đang mở).
+// Cùng một user đang chờ trong hàng đợi thì dùng chung một yêu cầu.
 export function checkUserOnline(
     user: string,
     timeoutMs = 5000,
+    priority = false,
 ): Promise<boolean> {
-    const result = queue.then(async () => {
-        const currentUser = getCurrentUser();
-        const code = getLoginCode();
+    return new Promise((resolve, reject) => {
+        const cleanUser = user.trim();
+        const waiter = { resolve, reject };
+        const existing = onlineTasks.find(
+            (task) => task.user.toLowerCase() === cleanUser.toLowerCase(),
+        );
 
-        if (!currentUser || !code) {
-            throw new Error("Bạn cần đăng nhập để kiểm tra trạng thái online.");
+        if (existing) {
+            existing.waiters.push(waiter);
+
+            if (priority) {
+                onlineTasks.splice(onlineTasks.indexOf(existing), 1);
+                onlineTasks.unshift(existing);
+            }
+        } else {
+            const task: OnlineTask = {
+                user: cleanUser,
+                timeoutMs,
+                waiters: [waiter],
+            };
+
+            if (priority) onlineTasks.unshift(task);
+            else onlineTasks.push(task);
         }
 
-        await ensureSocketAuthenticated(currentUser, code);
-        return requestCheckOnline(user.trim(), timeoutMs);
+        void runOnlineTasks();
     });
-
-    queue = result.catch(() => undefined);
-    return result;
 }
 
 export interface UserChatSummary {
@@ -633,15 +691,18 @@ function requestCheckExist(user: string, timeoutMs: number): Promise<boolean> {
     });
 }
 
+// Hàng đợi riêng cho CHECK_USER_EXIST để không phải chờ sau hàng loạt yêu cầu kiểm tra online.
+let existQueue: Promise<unknown> = Promise.resolve();
+
 export function checkUserExist(user: string, timeoutMs = 5000): Promise<boolean> {
-    const result = queue.then(async () => {
+    const result = existQueue.then(async () => {
         const currentUser = getCurrentUser();
         const code = getLoginCode();
         if (!currentUser || !code) throw new Error("Bạn cần đăng nhập.");
         await ensureSocketAuthenticated(currentUser, code);
         return requestCheckExist(user.trim(), timeoutMs);
     });
-    queue = result.catch(() => undefined);
+    existQueue = result.catch(() => undefined);
     return result;
 }
 

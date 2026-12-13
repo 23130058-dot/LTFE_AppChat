@@ -545,13 +545,8 @@ function FriendsPage() {
                 return;
             }
 
-            let online = false;
-
-            try {
-                online = await checkUserOnline(username);
-            } catch {
-                // Không lấy được trạng thái online thì vẫn cho mở chat.
-            }
+            // Không chờ kiểm tra online (hàng đợi có thể đang bận): GeneralApp sẽ cập nhật trạng thái sau khi mở chat.
+            const online = false;
 
             const knownFriend = friends.find(
                 (friend) =>

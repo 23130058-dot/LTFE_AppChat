@@ -24,6 +24,7 @@ export interface Chat {
     time: string;
     unread: number;
     online: boolean;
+    onlineCheckedAt?: number;
     pinned?: boolean;
     chatTarget?: string;
     muted?: boolean;

@@ -74,6 +74,51 @@ function getChatStorageKey(): string {
     return `appchat:conversations:${user.trim().toLowerCase()}`;
 }
 
+// Danh sách chat đã xóa (lưu theo tài khoản) để lần đăng nhập sau không tự thêm lại từ server.
+function getChatKey(chatType: 0 | 1, name: string): string {
+    return `${chatType}-${name.trim().toLowerCase()}`;
+}
+
+function readDeletedChats(): Set<string> {
+    try {
+        const raw = localStorage.getItem(`${getChatStorageKey()}:deleted`);
+        const list: unknown = raw ? JSON.parse(raw) : [];
+
+        return new Set(
+            Array.isArray(list)
+                ? list.filter((item): item is string => typeof item === "string")
+                : [],
+        );
+    } catch {
+        return new Set();
+    }
+}
+
+function writeDeletedChats(deleted: Set<string>): void {
+    try {
+        localStorage.setItem(
+            `${getChatStorageKey()}:deleted`,
+            JSON.stringify([...deleted]),
+        );
+    } catch (error) {
+        console.error("Không thể lưu danh sách chat đã xóa:", error);
+    }
+}
+
+function markChatDeleted(chatType: 0 | 1, name: string): void {
+    const deleted = readDeletedChats();
+    deleted.add(getChatKey(chatType, name));
+    writeDeletedChats(deleted);
+}
+
+function unmarkChatDeleted(chatType: 0 | 1, name: string): void {
+    const deleted = readDeletedChats();
+
+    if (deleted.delete(getChatKey(chatType, name))) {
+        writeDeletedChats(deleted);
+    }
+}
+
 function readSavedChats(): SavedChatState {
     try {
         const raw = localStorage.getItem(getChatStorageKey());
@@ -226,6 +271,8 @@ const GeneralApp = () => {
                     : (mergedChats[0]?.id ?? "");
 
                 if (selectedFriend) {
+                    unmarkChatDeleted(0, selectedFriend.username);
+
                     const friendName = selectedFriend.name
                         .trim()
                         .toLowerCase();
@@ -272,10 +319,23 @@ const GeneralApp = () => {
 
                 // Xác minh chat cá nhân mới và tải thành viên của từng nhóm từ server.
                 const currentUserName = user.trim().toLowerCase();
+                const deletedChats = readDeletedChats();
 
                 void (async () => {
                     for (const serverChat of serverChats) {
                         if (cancelled) return;
+
+                        // Chat mình đã xóa thì không tự thêm lại từ danh sách server.
+                        if (
+                            deletedChats.has(
+                                getChatKey(
+                                    serverChat.chatType ?? 0,
+                                    serverChat.chatTarget || serverChat.name,
+                                ),
+                            )
+                        ) {
+                            continue;
+                        }
 
                         const existingChat = mergedChats.find(
                             (chat) => chat.id === serverChat.id,
@@ -427,6 +487,54 @@ const GeneralApp = () => {
     }, []);
 
     // Kiểm tra trạng thái cá nhân và trạng thái thành viên trong nhóm.
+    // Cập nhật trạng thái online của một user vào chat 1-1 và các phòng có user đó.
+    const applyPresence = (name: string, online: boolean) => {
+        const key = name.trim().toLowerCase();
+        if (!key) return;
+
+        setChats((current) =>
+            current.map((chat) => {
+                if (chat.chatType === 0) {
+                    const target = (chat.chatTarget || chat.name)
+                        .trim()
+                        .toLowerCase();
+
+                    return target === key
+                        ? { ...chat, online, onlineCheckedAt: Date.now() }
+                        : chat;
+                }
+
+                if (chat.chatType === 1 && chat.members) {
+                    const memberKeys = chat.members.map((member) =>
+                        member.trim().toLowerCase(),
+                    );
+                    if (!memberKeys.includes(key)) return chat;
+
+                    const memberOnline = { ...chat.memberOnline, [key]: online };
+                    const states = memberKeys.map((member) => memberOnline[member]);
+
+                    // Có ít nhất một thành viên online thì nhóm online.
+                    // Chưa kiểm tra hết mà chưa thấy ai online thì giữ trạng thái cũ.
+                    const groupOnline = states.some((state) => state === true)
+                        ? true
+                        : states.every((state) => state !== undefined)
+                            ? false
+                            : chat.online;
+
+                    return {
+                        ...chat,
+                        memberOnline,
+                        online: groupOnline,
+                        onlineCheckedAt: Date.now(),
+                    };
+                }
+
+                return chat;
+            }),
+        );
+    };
+
+    // Kiểm tra nền cho các chat gần đây: cập nhật từng người ngay khi có kết quả.
     useEffect(() => {
         if (!hasLoaded) return;
 
@@ -439,114 +547,45 @@ const GeneralApp = () => {
 
             try {
                 const currentUser = getCurrentUser().trim().toLowerCase();
-                const currentChats = chatsRef.current;
+
+                // Mình đang dùng app nên chắc chắn đang online.
+                if (currentUser) applyPresence(currentUser, true);
+
                 const targets = new Map<string, string>();
 
-                const addTarget = (username: string) => {
-                    const cleanName = username.trim();
-                    const normalizedName = cleanName.toLowerCase();
+                [...chatsRef.current]
+                    .sort(
+                        (a, b) => (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0),
+                    )
+                    .forEach((chat) => {
+                        const names =
+                            chat.chatType === 1
+                                ? (chat.members ?? [])
+                                : [chat.chatTarget || chat.name];
 
-                    if (cleanName && !targets.has(normalizedName)) {
-                        targets.set(normalizedName, cleanName);
-                    }
-                };
+                        names.forEach((name) => {
+                            const cleanName = name.trim();
+                            const key = cleanName.toLowerCase();
 
-                currentChats.forEach((chat) => {
-                    if (chat.chatType === 1) {
-                        (chat.members ?? []).forEach(addTarget);
-                    } else if (chat.chatType === 0) {
-                        addTarget(chat.chatTarget || chat.name);
-                    }
-                });
-
-                const statuses = new Map<string, boolean>();
-
-                // checkUserOnline xếp hàng request vì phản hồi API không có tên user.
-                await Promise.all(
-                    [...targets.entries()].map(async ([normalizedName, name]) => {
-                        try {
-                            const online = await checkUserOnline(name, 5000);
-                            statuses.set(normalizedName, online);
-                        } catch (error) {
-                            console.warn(
-                                `Không kiểm tra được trạng thái của ${name}:`,
-                                error,
-                            );
-                        }
-                    }),
-                );
-
-                if (cancelled) return;
-
-                setChats((current) =>
-                    current.map((chat) => {
-                        if (chat.chatType === 1) {
-                            // Chưa có danh sách thành viên thì chưa thể tính trạng thái nhóm.
-                            if (chat.members === undefined) return chat;
-
-                            const members = [
-                                ...new Set(
-                                    chat.members
-                                        .map((member) =>
-                                            member.trim().toLowerCase(),
-                                        )
-                                        .filter(Boolean),
-                                ),
-                            ];
-
-                            if (members.length === 0) return chat;
-
-                            // Lưu trạng thái từng thành viên để hiện trong danh sách thành viên.
-                            // Thành viên nào request lỗi thì giữ trạng thái cũ.
-                            const memberOnline: Record<string, boolean> = {
-                                ...chat.memberOnline,
-                            };
-                            members.forEach((member) => {
-                                const status = statuses.get(member);
-                                if (status !== undefined) {
-                                    memberOnline[member] = status;
-                                }
-                            });
-
-                            const hasOnlineMember = members.some(
-                                (member) => statuses.get(member) === true,
-                            );
-
-                            if (hasOnlineMember) {
-                                return { ...chat, online: true, memberOnline };
+                            if (cleanName && key !== currentUser && !targets.has(key)) {
+                                targets.set(key, cleanName);
                             }
+                        });
+                    });
 
-                            // Nếu có request lỗi thì giữ trạng thái cũ,
-                            // tránh đổi thành Offline chỉ vì API timeout.
-                            const allMembersChecked = members.every((member) =>
-                                statuses.has(member),
-                            );
+                // Chỉ kiểm tra tối đa 30 người gần đây nhất để hàng đợi không bị tắc.
+                for (const name of [...targets.values()].slice(0, 30)) {
+                    if (cancelled) return;
 
-                            if (!allMembersChecked) return { ...chat, memberOnline };
-
-                            return { ...chat, online: false, memberOnline };
-                        }
-
-                        if (chat.chatType === 0) {
-                            const target = (
-                                chat.chatTarget || chat.name
-                            )
-                                .trim()
-                                .toLowerCase();
-
-                            if (!statuses.has(target)) return chat;
-
-                            return {
-                                ...chat,
-                                online: statuses.get(target) === true,
-                            };
-                        }
-
-                        // Giữ nguyên trạng thái chat chưa xác định loại.
-                        void currentUser;
-                        return chat;
-                    }),
-                );
+                    try {
+                        applyPresence(name, await checkUserOnline(name, 5000));
+                    } catch (error) {
+                        console.warn(
+                            `Không kiểm tra được trạng thái của ${name}:`,
+                            error,
+                        );
+                    }
+                }
             } finally {
                 refreshing = false;
             }
@@ -556,65 +595,100 @@ const GeneralApp = () => {
 
         const intervalId = window.setInterval(() => {
             void refreshPresence();
-        }, 30000);
+        }, 20000);
+
+        // Quay lại tab thì cập nhật ngay, không chờ đến chu kỳ kế tiếp.
+        const handleFocus = () => {
+            void refreshPresence();
+        };
+        window.addEventListener("focus", handleFocus);
 
         return () => {
             cancelled = true;
             window.clearInterval(intervalId);
+            window.removeEventListener("focus", handleFocus);
         };
     }, [hasLoaded, presenceVersion]);
 
-    // Khi mở khung thông tin của phòng: kiểm tra online từng thành viên và cập nhật ngay
-    // khi có kết quả của từng người (không chờ cả đợt như refreshPresence).
-    const activeMembersKey =
-        chats.find((chat) => chat.id === activeId && chat.chatType === 1)
-            ?.members?.join("|") ?? "";
-
+    // Trạng thái online quá 90 giây không được xác nhận lại (lỗi mạng, server không trả lời...)
+    // thì coi là Offline, tránh giữ "Online" mãi dù người kia đã thoát.
     useEffect(() => {
-        if (!hasLoaded || !showInfo || !activeMembersKey) return;
+        if (!hasLoaded) return;
 
-        let cancelled = false;
-        const roomId = activeId;
-        const names = activeMembersKey.split("|");
+        const clearStalePresence = () => {
+            const now = Date.now();
 
-        const checkMembers = () => {
-            names.forEach((name) => {
-                checkUserOnline(name, 8000)
-                    .then((online) => {
-                        if (cancelled) return;
-                        const key = name.trim().toLowerCase();
-
-                        setChats((current) =>
-                            current.map((chat) =>
-                                chat.id === roomId
-                                    ? {
-                                        ...chat,
-                                        memberOnline: {
-                                            ...chat.memberOnline,
-                                            [key]: online,
-                                        },
-                                    }
-                                    : chat,
-                            ),
-                        );
-                    })
-                    .catch((error) => {
-                        console.warn(
-                            `Không kiểm tra được trạng thái của ${name}:`,
-                            error,
-                        );
-                    });
-            });
+            setChats((current) =>
+                current.some(
+                    (chat) =>
+                        chat.online &&
+                        now - (chat.onlineCheckedAt ?? 0) > 90000,
+                )
+                    ? current.map((chat) =>
+                        chat.online &&
+                        now - (chat.onlineCheckedAt ?? 0) > 90000
+                            ? { ...chat, online: false }
+                            : chat,
+                    )
+                    : current,
+            );
         };
 
-        checkMembers();
-        const intervalId = window.setInterval(checkMembers, 15000);
+        clearStalePresence();
+        const intervalId = window.setInterval(clearStalePresence, 10000);
+
+        return () => window.clearInterval(intervalId);
+    }, [hasLoaded]);
+
+    // Chat đang mở: kiểm tra ưu tiên và thường xuyên hơn (1-1: người kia, phòng: các thành viên).
+    const activeChat = chats.find((chat) => chat.id === activeId);
+    const activeMembersKey =
+        activeChat?.chatType === 1 ? (activeChat.members?.join("|") ?? "") : "";
+    const activeTarget =
+        activeChat?.chatType === 0
+            ? activeChat.chatTarget || activeChat.name
+            : "";
+
+    useEffect(() => {
+        if (!hasLoaded || (!activeMembersKey && !activeTarget)) return;
+
+        let cancelled = false;
+        const currentUser = getCurrentUser().trim().toLowerCase();
+        const names = activeTarget ? [activeTarget] : activeMembersKey.split("|");
+
+        const checkActive = () => {
+            if (currentUser) applyPresence(currentUser, true);
+
+            names
+                .filter((name) => name.trim().toLowerCase() !== currentUser)
+                .forEach((name) => {
+                    checkUserOnline(name, 8000, true)
+                        .then((online) => {
+                            if (!cancelled) applyPresence(name, online);
+                        })
+                        .catch((error) => {
+                            console.warn(
+                                `Không kiểm tra được trạng thái của ${name}:`,
+                                error,
+                            );
+                        });
+                });
+        };
+
+        checkActive();
+        // Chat 1-1 kiểm tra mỗi 5 giây, phòng nhiều thành viên thì thưa hơn để không nghẽn hàng đợi.
+        const intervalId = window.setInterval(
+            checkActive,
+            activeTarget ? 5000 : 10000,
+        );
+        window.addEventListener("focus", checkActive);
 
         return () => {
             cancelled = true;
             window.clearInterval(intervalId);
+            window.removeEventListener("focus", checkActive);
         };
-    }, [hasLoaded, showInfo, activeId, activeMembersKey]);
+    }, [hasLoaded, activeId, activeMembersKey, activeTarget]);
 
     useEffect(() => {
         if (!hasLoaded || !activeId) return;
@@ -805,6 +879,9 @@ const GeneralApp = () => {
             });
             const timestamp = now.getTime();
 
+            // Người đã xóa nhắn tin lại thì cho chat hiện lại.
+            if (chatType === 0) unmarkChatDeleted(0, target);
+
             const incomingMessage: Message = {
                 id: `ws-${timestamp}-${Math.random().toString(36).slice(2, 8)}`,
                 text: messageText,
@@ -830,6 +907,7 @@ const GeneralApp = () => {
                             ? {
                                 ...chat,
                                 online: true,
+                                onlineCheckedAt: timestamp,
                                 last_message: messageText,
                                 time,
                                 lastActivityAt: timestamp,
@@ -863,6 +941,7 @@ const GeneralApp = () => {
                     lastActivityAt: timestamp,
                     unread: isActive ? 0 : 1,
                     online: true,
+                    onlineCheckedAt: timestamp,
                     messages: [incomingMessage],
                 };
 
@@ -953,6 +1032,13 @@ const GeneralApp = () => {
         );
 
     const xoaChat = () => {
+        if (active) {
+            markChatDeleted(
+                active.chatType ?? 0,
+                active.chatTarget || active.name,
+            );
+        }
+
         setChats((current) => {
             const remaining = current.filter(
                 (chat) => chat.id !== activeId,
