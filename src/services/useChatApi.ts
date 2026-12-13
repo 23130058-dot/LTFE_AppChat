@@ -633,15 +633,18 @@ function requestCheckExist(user: string, timeoutMs: number): Promise<boolean> {
     });
 }
 
+// Hàng đợi riêng cho CHECK_USER_EXIST để không phải chờ sau hàng loạt yêu cầu kiểm tra online.
+let existQueue: Promise<unknown> = Promise.resolve();
+
 export function checkUserExist(user: string, timeoutMs = 5000): Promise<boolean> {
-    const result = queue.then(async () => {
+    const result = existQueue.then(async () => {
         const currentUser = getCurrentUser();
         const code = getLoginCode();
         if (!currentUser || !code) throw new Error("Bạn cần đăng nhập.");
         await ensureSocketAuthenticated(currentUser, code);
         return requestCheckExist(user.trim(), timeoutMs);
     });
-    queue = result.catch(() => undefined);
+    existQueue = result.catch(() => undefined);
     return result;
 }
 

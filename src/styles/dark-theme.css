@@ -1,0 +1,552 @@
+:root[data-theme=dark] {
+  color-scheme: dark;
+  background: #17191f;
+  color: #f1f5f9;
+}
+
+:root[data-theme=dark] body,
+:root[data-theme=dark] #root {
+  background: #17191f;
+  color: #f1f5f9;
+}
+
+:root[data-theme=dark] .dashboard,
+:root[data-theme=dark] .dashboard--content,
+:root[data-theme=dark] .general-app,
+:root[data-theme=dark] .friends-page,
+:root[data-theme=dark] .settings,
+:root[data-theme=dark] .group-details-page,
+:root[data-theme=dark] .conversation-wrap {
+  color: #f1f5f9 !important;
+  background: #17191f !important;
+}
+
+:root[data-theme=dark] .sidebar,
+:root[data-theme=dark] .chat-list,
+:root[data-theme=dark] .info-divider {
+  color: #e5e7eb;
+  background: #20232b !important;
+  border-color: #363d49 !important;
+}
+
+:root[data-theme=dark] .chat-header,
+:root[data-theme=dark] .chat-footer,
+:root[data-theme=dark] .info-panel,
+:root[data-theme=dark] .chat-item,
+:root[data-theme=dark] .msg-card,
+:root[data-theme=dark] .friends-page .friend-card,
+:root[data-theme=dark] .friends-page .group-card,
+:root[data-theme=dark] .group-details-page .group-card,
+:root[data-theme=dark] .settings__card,
+:root[data-theme=dark] .settings > div,
+:root[data-theme=dark] .settings section {
+  color: #e5e7eb !important;
+  background: #242832 !important;
+  border-color: #3b4350 !important;
+}
+
+:root[data-theme=dark] .conversation-body,
+:root[data-theme=dark] .info-scroll {
+  background: #1b1e26 !important;
+}
+
+:root[data-theme=dark] .chat-item:hover,
+:root[data-theme=dark] .chat-item.active,
+:root[data-theme=dark] .info-section-head:hover,
+:root[data-theme=dark] .info-row:hover,
+:root[data-theme=dark] .member-item:hover,
+:root[data-theme=dark] .settings__row:hover {
+  background: #303744 !important;
+}
+
+:root[data-theme=dark] .msg.in {
+  color: #f1f5f9 !important;
+  background: #343b48 !important;
+}
+
+:root[data-theme=dark] .msg-card.quote {
+  color: #ffead8 !important;
+  background: #493729 !important;
+}
+
+:root[data-theme=dark] .settings__title,
+:root[data-theme=dark] .settings__card-title,
+:root[data-theme=dark] .settings__profile-name,
+:root[data-theme=dark] .settings__field label,
+:root[data-theme=dark] .settings__row-text strong {
+  color: #f8fafc !important;
+}
+
+:root[data-theme=dark] .settings__profile-username,
+:root[data-theme=dark] .settings__counter,
+:root[data-theme=dark] .settings__row-text small,
+:root[data-theme=dark] .settings__row-arrow {
+  color: #b8c1cf !important;
+}
+
+:root[data-theme=dark] .settings__profile-header,
+:root[data-theme=dark] .settings__actions {
+  border-color: #3b4350 !important;
+}
+
+:root[data-theme=dark] .settings__field input,
+:root[data-theme=dark] .settings__field select,
+:root[data-theme=dark] .settings__field textarea,
+:root[data-theme=dark] input:not([type=checkbox]):not([type=radio]):not([type=file]),
+:root[data-theme=dark] textarea,
+:root[data-theme=dark] select {
+  color: #f1f5f9 !important;
+  background-color: #1b2029 !important;
+  border-color: #465163 !important;
+}
+
+:root[data-theme=dark] .settings__field input::placeholder,
+:root[data-theme=dark] .settings__field textarea::placeholder,
+:root[data-theme=dark] input::placeholder,
+:root[data-theme=dark] textarea::placeholder {
+  color: #aeb8c7 !important;
+  opacity: 1;
+}
+
+:root[data-theme=dark] .settings__field input:focus,
+:root[data-theme=dark] .settings__field select:focus,
+:root[data-theme=dark] .settings__field textarea:focus,
+:root[data-theme=dark] input:focus,
+:root[data-theme=dark] textarea:focus,
+:root[data-theme=dark] select:focus {
+  border-color: #ff9a3d !important;
+  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.18) !important;
+}
+
+:root[data-theme=dark] .settings__btn--secondary {
+  color: #e5e7eb !important;
+  background: #303744 !important;
+  border-color: #465163 !important;
+}
+
+:root[data-theme=dark] .settings__btn--secondary:hover:not(:disabled) {
+  background: #3a4351 !important;
+}
+
+:root[data-theme=dark] .settings__avatar-edit {
+  color: #e5e7eb !important;
+  background: #303744 !important;
+  border-color: #242832 !important;
+}
+
+:root[data-theme=dark] .friends-page .friends-page__header p,
+:root[data-theme=dark] .friends-page .friend-card__username,
+:root[data-theme=dark] .friends-page .friend-card__status,
+:root[data-theme=dark] .friends-page .group-card p,
+:root[data-theme=dark] .friends-page .friends-list__empty,
+:root[data-theme=dark] .friends-page .group-list__empty {
+  color: #b8c1cf !important;
+}
+
+:root[data-theme=dark] .friends-page .friend-search {
+  color: #cbd5e1 !important;
+  background: #242832 !important;
+  border-color: #465163 !important;
+}
+
+:root[data-theme=dark] .friends-page .friend-search input {
+  color: #f1f5f9 !important;
+  background: transparent !important;
+}
+
+:root[data-theme=dark] .friends-page .friend-search input::placeholder {
+  color: #aeb8c7 !important;
+}
+
+:root[data-theme=dark] .friends-page [role=status] {
+  color: #dbeafe !important;
+  background: #183047 !important;
+  border: 1px solid #285273;
+}
+
+:root[data-theme=dark] .friends-page .friends-page__tabs {
+  border-color: #3b4350 !important;
+}
+
+:root[data-theme=dark] .friends-page .friends-page__tabs button {
+  color: #c0c9d6 !important;
+}
+
+:root[data-theme=dark] .friends-page .friends-page__tabs button.active {
+  color: #ffad66 !important;
+  border-bottom-color: #ff8a24 !important;
+}
+
+:root[data-theme=dark] .friends-page .friends-page__tabs button span {
+  color: #dbe2ec;
+  background: #343b48 !important;
+}
+
+:root[data-theme=dark] .MuiInputLabel-root {
+  color: #c0c9d6 !important;
+}
+
+:root[data-theme=dark] .MuiInputLabel-root.Mui-focused {
+  color: #ffad66 !important;
+}
+
+:root[data-theme=dark] .MuiOutlinedInput-root {
+  color: #f1f5f9 !important;
+  background: #202630 !important;
+}
+
+:root[data-theme=dark] .MuiOutlinedInput-notchedOutline {
+  border-color: #536071 !important;
+}
+
+:root[data-theme=dark] .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline {
+  border-color: #8b98aa !important;
+}
+
+:root[data-theme=dark] .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
+  border-color: #ff9a3d !important;
+}
+
+:root[data-theme=dark] .MuiInputBase-input {
+  color: #f1f5f9 !important;
+  -webkit-text-fill-color: #f1f5f9 !important;
+}
+
+:root[data-theme=dark] .MuiInputBase-input::placeholder {
+  color: #aeb8c7 !important;
+  opacity: 1 !important;
+}
+
+:root[data-theme=dark] .MuiAlert-standardInfo {
+  color: #dbeafe !important;
+  background: #183047 !important;
+}
+
+:root[data-theme=dark] .MuiAlert-standardError {
+  color: #fecaca !important;
+  background: #48252b !important;
+}
+
+:root[data-theme=dark] .MuiAlert-standardSuccess {
+  color: #bbf7d0 !important;
+  background: #173b2b !important;
+}
+
+:root[data-theme=dark] .chat-list .search {
+  background: #242832 !important;
+  border-color: #465163 !important;
+}
+
+:root[data-theme=dark] .chat-list .search input,
+:root[data-theme=dark] .chat-footer .chat-input {
+  color: #f1f5f9 !important;
+  background: #1b2029 !important;
+}
+
+:root[data-theme=dark] .chat-list .search input::placeholder,
+:root[data-theme=dark] .chat-footer .chat-input::placeholder {
+  color: #aeb8c7 !important;
+}
+
+:root[data-theme=dark] .sidebar__theme-switch {
+  background: #303744 !important;
+  border-color: #536071 !important;
+}
+
+:root[data-theme=dark] .sidebar__theme-switch .sidebar__theme-thumb {
+  background: #465163 !important;
+}
+
+:root[data-theme=dark] .sidebar__theme-switch .sidebar__theme-icon:last-of-type {
+  color: #ffbd66 !important;
+}
+
+:root[data-theme=dark] .sidebar__theme-switch .sidebar__theme-icon:first-of-type {
+  color: #aeb8c7 !important;
+}
+
+:root[data-theme=dark] .sidebar__nav-item {
+  color: #c0c9d6 !important;
+}
+
+:root[data-theme=dark] .sidebar__nav-item:hover,
+:root[data-theme=dark] .sidebar__nav-item.active {
+  color: #ffad66 !important;
+  background: #493729 !important;
+}
+
+:root[data-theme=dark] .sidebar__divider,
+:root[data-theme=dark] hr {
+  border-color: #3b4350 !important;
+  background-color: #3b4350;
+}
+
+:root[data-theme=dark] .chat-name,
+:root[data-theme=dark] .info-name,
+:root[data-theme=dark] .info-section-head,
+:root[data-theme=dark] .member-name,
+:root[data-theme=dark] .settings h1,
+:root[data-theme=dark] .settings h2,
+:root[data-theme=dark] .settings h3,
+:root[data-theme=dark] .friends-page h1,
+:root[data-theme=dark] .friends-page h2,
+:root[data-theme=dark] .friends-page h3,
+:root[data-theme=dark] .group-details-page h1 {
+  color: #f8fafc !important;
+}
+
+:root[data-theme=dark] .chat-time,
+:root[data-theme=dark] .chat-status,
+:root[data-theme=dark] .msg-sender,
+:root[data-theme=dark] .info-status,
+:root[data-theme=dark] .member-sub,
+:root[data-theme=dark] .group-title {
+  color: #b8c1cf !important;
+}
+
+:root[data-theme=dark] .settings {
+  color: #f8fafc !important;
+  background-color: #171a21 !important;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:root[data-theme=dark] .settings__title,
+:root[data-theme=dark] .settings__card-title,
+:root[data-theme=dark] .settings__profile-name {
+  color: #ffffff !important;
+  letter-spacing: 0.01em;
+}
+
+:root[data-theme=dark] .settings__field label {
+  color: #f8fafc !important;
+}
+
+:root[data-theme=dark] .settings__field input,
+:root[data-theme=dark] .settings__field select,
+:root[data-theme=dark] .settings__field textarea {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  background-color: #171c25 !important;
+  border-color: #64748b !important;
+  caret-color: #ff9a3d;
+}
+
+:root[data-theme=dark] .settings__field input::placeholder,
+:root[data-theme=dark] .settings__field textarea::placeholder {
+  color: #cbd5e1 !important;
+  -webkit-text-fill-color: #cbd5e1 !important;
+  opacity: 1 !important;
+}
+
+:root[data-theme=dark] .settings__field input:hover,
+:root[data-theme=dark] .settings__field select:hover,
+:root[data-theme=dark] .settings__field textarea:hover {
+  border-color: #94a3b8 !important;
+}
+
+:root[data-theme=dark] .settings__field input:focus,
+:root[data-theme=dark] .settings__field select:focus,
+:root[data-theme=dark] .settings__field textarea:focus {
+  border-color: #ffad66 !important;
+  outline: 2px solid rgba(255, 173, 102, 0.22) !important;
+  outline-offset: 1px;
+  box-shadow: none !important;
+}
+
+:root[data-theme=dark] .settings__profile-username,
+:root[data-theme=dark] .settings__counter {
+  color: #cbd5e1 !important;
+}
+
+:root[data-theme=dark] .settings__actions {
+  border-top-color: #475569 !important;
+}
+
+:root[data-theme=dark] .settings__btn--secondary {
+  color: #f8fafc !important;
+  background: #303846 !important;
+  border-color: #64748b !important;
+}
+
+:root[data-theme=dark] .settings__btn--primary:disabled {
+  color: #1f2937 !important;
+  background: #cbd5e1 !important;
+  opacity: 1 !important;
+}
+
+:root[data-theme=dark] .settings__card {
+  background: #242832 !important;
+  border-color: #475569 !important;
+}
+
+:root[data-theme=dark] .settings select option {
+  color: #ffffff !important;
+  background: #171c25 !important;
+}
+
+:root[data-theme=dark] .settings {
+  background: #141820 !important;
+  color: #f8fafc !important;
+}
+
+:root[data-theme=dark] .settings__card {
+  background: #202631 !important;
+  border-color: #465163 !important;
+}
+
+:root[data-theme=dark] .settings__card,
+:root[data-theme=dark] .settings__card p,
+:root[data-theme=dark] .settings__card strong,
+:root[data-theme=dark] .settings__card h2,
+:root[data-theme=dark] .settings__card h3 {
+  color: #f8fafc !important;
+}
+
+:root[data-theme=dark] .settings__title,
+:root[data-theme=dark] .settings__card-title,
+:root[data-theme=dark] .settings__profile-name,
+:root[data-theme=dark] .settings__field label,
+:root[data-theme=dark] .settings__row-text strong {
+  color: #ffffff !important;
+  text-shadow: none !important;
+}
+
+:root[data-theme=dark] .settings__profile-username,
+:root[data-theme=dark] .settings__counter,
+:root[data-theme=dark] .settings__row-text small,
+:root[data-theme=dark] .settings__row-arrow {
+  color: #cbd5e1 !important;
+}
+
+:root[data-theme=dark] .settings__field input,
+:root[data-theme=dark] .settings__field select,
+:root[data-theme=dark] .settings__field textarea {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  background: #171d27 !important;
+  border-color: #64748b !important;
+  opacity: 1 !important;
+}
+
+:root[data-theme=dark] .settings__field input::placeholder,
+:root[data-theme=dark] .settings__field textarea::placeholder {
+  color: #cbd5e1 !important;
+  -webkit-text-fill-color: #cbd5e1 !important;
+  opacity: 1 !important;
+}
+
+:root[data-theme=dark] .settings__field input:focus,
+:root[data-theme=dark] .settings__field select:focus,
+:root[data-theme=dark] .settings__field textarea:focus {
+  border-color: #ffad66 !important;
+  outline: 2px solid rgba(255, 173, 102, 0.28) !important;
+  outline-offset: 1px;
+}
+
+:root[data-theme=dark] .settings__actions {
+  border-top-color: #465163 !important;
+}
+
+:root[data-theme=dark] .settings__btn--secondary {
+  color: #f8fafc !important;
+  background: #303846 !important;
+  border-color: #64748b !important;
+}
+
+:root[data-theme=dark] .settings__btn--primary:disabled {
+  color: #17202b !important;
+  background: #d1d5db !important;
+  border-color: #d1d5db !important;
+  opacity: 1 !important;
+}
+
+:root[data-theme=dark] .settings__row:hover {
+  background: #303846 !important;
+}
+
+:root[data-theme=dark] .settings__row-icon {
+  color: #ffad66 !important;
+  background: #493729 !important;
+}
+
+:root[data-theme=dark] .settings__profile-header {
+  border-bottom-color: #465163 !important;
+}
+
+:root[data-theme=dark] .settings select option {
+  color: #ffffff !important;
+  background: #171d27 !important;
+}
+
+:root[data-theme=dark] .chat-header button,
+:root[data-theme=dark] .chat-header [role=button] {
+  color: #e5e7eb !important;
+}
+
+:root[data-theme=dark] .chat-header button:hover,
+:root[data-theme=dark] .chat-header [role=button]:hover {
+  background-color: #303744 !important;
+}
+
+:root[data-theme=dark] .chat-header button:focus-visible,
+:root[data-theme=dark] .chat-header [role=button]:focus-visible {
+  outline: 2px solid #ffad66 !important;
+  outline-offset: 2px;
+}
+
+:root[data-theme=dark] .info-panel {
+  background-color: #20232b !important;
+  border-color: #3b4350 !important;
+}
+
+:root[data-theme=dark] .info-panel .info-name,
+:root[data-theme=dark] .info-panel .info-section-head,
+:root[data-theme=dark] .info-panel .member-name,
+:root[data-theme=dark] .info-panel h1,
+:root[data-theme=dark] .info-panel h2,
+:root[data-theme=dark] .info-panel h3,
+:root[data-theme=dark] .info-panel strong {
+  color: #f8fafc !important;
+}
+
+:root[data-theme=dark] .info-panel .info-status,
+:root[data-theme=dark] .info-panel .info-row,
+:root[data-theme=dark] .info-panel .info-section-content,
+:root[data-theme=dark] .info-panel .info-empty,
+:root[data-theme=dark] .info-panel p,
+:root[data-theme=dark] .info-panel small {
+  color: #bfc9d8 !important;
+}
+
+:root[data-theme=dark] .info-panel svg,
+:root[data-theme=dark] .info-panel i {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+:root[data-theme=dark] .info-panel [class*=leave],
+:root[data-theme=dark] .info-panel [class*=delete],
+:root[data-theme=dark] .info-panel [class*=remove],
+:root[data-theme=dark] .info-panel .danger,
+:root[data-theme=dark] .info-panel .delete,
+:root[data-theme=dark] .info-panel .leave {
+  color: #ff5c65 !important;
+}
+
+:root[data-theme=dark] .info-panel [class*=leave] svg,
+:root[data-theme=dark] .info-panel [class*=delete] svg,
+:root[data-theme=dark] .info-panel [class*=remove] svg,
+:root[data-theme=dark] .info-panel .danger svg,
+:root[data-theme=dark] .info-panel .delete svg,
+:root[data-theme=dark] .info-panel .leave svg {
+  color: #ff5c65 !important;
+}
+
+:root[data-theme=dark] .info-panel .info-divider,
+:root[data-theme=dark] .info-panel hr {
+  border-color: #3b4350 !important;
+  background-color: #3b4350 !important;
+}
+
+/*# sourceMappingURL=dark-theme.css.map */

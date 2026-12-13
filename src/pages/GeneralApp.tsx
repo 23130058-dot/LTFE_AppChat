@@ -74,6 +74,51 @@ function getChatStorageKey(): string {
     return `appchat:conversations:${user.trim().toLowerCase()}`;
 }
 
+// Danh sách chat đã xóa (lưu theo tài khoản) để lần đăng nhập sau không tự thêm lại từ server.
+function getChatKey(chatType: 0 | 1, name: string): string {
+    return `${chatType}-${name.trim().toLowerCase()}`;
+}
+
+function readDeletedChats(): Set<string> {
+    try {
+        const raw = localStorage.getItem(`${getChatStorageKey()}:deleted`);
+        const list: unknown = raw ? JSON.parse(raw) : [];
+
+        return new Set(
+            Array.isArray(list)
+                ? list.filter((item): item is string => typeof item === "string")
+                : [],
+        );
+    } catch {
+        return new Set();
+    }
+}
+
+function writeDeletedChats(deleted: Set<string>): void {
+    try {
+        localStorage.setItem(
+            `${getChatStorageKey()}:deleted`,
+            JSON.stringify([...deleted]),
+        );
+    } catch (error) {
+        console.error("Không thể lưu danh sách chat đã xóa:", error);
+    }
+}
+
+function markChatDeleted(chatType: 0 | 1, name: string): void {
+    const deleted = readDeletedChats();
+    deleted.add(getChatKey(chatType, name));
+    writeDeletedChats(deleted);
+}
+
+function unmarkChatDeleted(chatType: 0 | 1, name: string): void {
+    const deleted = readDeletedChats();
+
+    if (deleted.delete(getChatKey(chatType, name))) {
+        writeDeletedChats(deleted);
+    }
+}
+
 function readSavedChats(): SavedChatState {
     try {
         const raw = localStorage.getItem(getChatStorageKey());
@@ -226,6 +271,8 @@ const GeneralApp = () => {
                     : (mergedChats[0]?.id ?? "");
 
                 if (selectedFriend) {
+                    unmarkChatDeleted(0, selectedFriend.username);
+
                     const friendName = selectedFriend.name
                         .trim()
                         .toLowerCase();
@@ -272,10 +319,23 @@ const GeneralApp = () => {
 
                 // Xác minh chat cá nhân mới và tải thành viên của từng nhóm từ server.
                 const currentUserName = user.trim().toLowerCase();
+                const deletedChats = readDeletedChats();
 
                 void (async () => {
                     for (const serverChat of serverChats) {
                         if (cancelled) return;
+
+                        // Chat mình đã xóa thì không tự thêm lại từ danh sách server.
+                        if (
+                            deletedChats.has(
+                                getChatKey(
+                                    serverChat.chatType ?? 0,
+                                    serverChat.chatTarget || serverChat.name,
+                                ),
+                            )
+                        ) {
+                            continue;
+                        }
 
                         const existingChat = mergedChats.find(
                             (chat) => chat.id === serverChat.id,
@@ -805,6 +865,9 @@ const GeneralApp = () => {
             });
             const timestamp = now.getTime();
 
+            // Người đã xóa nhắn tin lại thì cho chat hiện lại.
+            if (chatType === 0) unmarkChatDeleted(0, target);
+
             const incomingMessage: Message = {
                 id: `ws-${timestamp}-${Math.random().toString(36).slice(2, 8)}`,
                 text: messageText,
@@ -953,6 +1016,13 @@ const GeneralApp = () => {
         );
 
     const xoaChat = () => {
+        if (active) {
+            markChatDeleted(
+                active.chatType ?? 0,
+                active.chatTarget || active.name,
+            );
+        }
+
         setChats((current) => {
             const remaining = current.filter(
                 (chat) => chat.id !== activeId,
