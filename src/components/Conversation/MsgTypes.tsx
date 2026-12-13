@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Message } from "../../types/chat";
 import { getProfile } from "../../services/profileStorage";
+import { createInitialAvatar, getUserAvatar } from "../../services/avatar";
 
 interface Props {
     el: Message;
@@ -18,41 +19,43 @@ function getInitials(name: string): string {
 }
 
 //Khung cua tin nhan tin nhan den thi se nam ben trai tin nhan gui di xe nam ben phai.
-const Row = ({ el, group, children }: Props & { children: ReactNode }) => {
+const Row = ({ el, children }: Props & { children: ReactNode }) => {
     // Trong phòng chat, tin của người khác hiện kèm avatar và tên người gửi.
-    const showSender = Boolean(group && el.incoming && el.sender);
-    const senderProfile = showSender ? getProfile(el.sender || "") : null;
+    const sender = el.sender?.trim() || "";
+    const showSender = Boolean(el.incoming && sender);
+    const senderProfile = showSender ? getProfile(sender) : null;
+    const senderAvatar = showSender ? getUserAvatar(sender) : "";
 
     return (
         <div className={`msg-row ${el.incoming ? "in" : "out"}`}>
-            {showSender &&
-                (senderProfile?.avatarUrl ? (
-                    <img
-                        className="msg-avatar"
-                        src={senderProfile.avatarUrl}
-                        alt={el.sender || "Ảnh đại diện người gửi"}
-                    />
-                ) : (
-                    <span
-                        className="msg-avatar"
-                        aria-label={`Ảnh đại diện ${el.sender}`}
-                        style={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            background: "#fff0e6",
-                            color: "#ff7900",
-                            fontSize: "11px",
-                            fontWeight: 700,
-                        }}
-                    >
-                        {getInitials(el.sender || "")}
-                    </span>
-                ))}
+            {showSender && (
+                <img
+                    className="msg-avatar"
+                    src={senderAvatar}
+                    alt={`Ảnh đại diện ${sender}`}
+                    onError={(event) => {
+                        event.currentTarget.onerror = null;
+                        event.currentTarget.src = createInitialAvatar(sender);
+                    }}
+                />
+            )}
 
             <div className="msg-col">
-                {showSender && <span className="msg-sender">{el.sender}</span>}
-                <div className={`msg ${el.incoming ? "in" : "out"}`}>{children}</div>
+                {showSender && (
+                    <span className="msg-sender">
+                        {senderProfile?.name || sender}
+                    </span>
+                )}
+
+                <div className={`msg ${el.incoming ? "in" : "out"}`}>
+                    {children}
+                </div>
+
+                {el.time && (
+                    <time className="msg-time">
+                        {el.time}
+                    </time>
+                )}
             </div>
         </div>
     );

@@ -97,6 +97,7 @@
 .msg-row.out .msg-col { align-items: flex-end; }
 .msg-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; margin-right: 8px; align-self: flex-end; flex-shrink: 0; }
 .msg-sender { font-size: 12px; font-weight: 600; color: $text-muted; padding-left: 4px; }
+.msg-time { padding: 0 4px; color: $text-muted; font-size: 11px; line-height: 1.2; }
 .msg {
   max-width: 100%; padding: 10px 14px; border-radius: 12px;
   display: flex; flex-direction: column; gap: 8px;
