@@ -17,6 +17,7 @@ export type AuthEvent =
     | "REGISTER"
     | "FORGOT_PASSWORD"
     | "RESET_PASSWORD"
+    | "CHANGE_PASSWORD"
     | "RE_LOGIN";
 
 let socket: WebSocket | null = null;
