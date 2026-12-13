@@ -18,6 +18,7 @@
     "@mui/material": "^9.5.0",
     "@reduxjs/toolkit": "^2.13.0",
     "bootstrap": "^5.3.8",
+    "emoji-picker-react": "^5.1.5",
     "phosphor-react": "^1.4.1",
     "react": "^19.3.1",
     "react-bootstrap": "^2.10.10",

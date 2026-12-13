@@ -80,6 +80,18 @@
   .vline { width: 1px; height: 24px; background: $border; }
 }
 
+//Thanh tim kiem tin nhan (nam duoi header khung chat)
+.search-bar {
+  padding: 8px 16px; background: #fff; border-bottom: 1px solid $border;
+
+  .search-input {
+    width: 100%; padding: 8px 14px; border: 1px solid $border; border-radius: 10px;
+    background: $bg-sidebar; color: $text-main; outline: none;
+    &:focus { border-color: $primary; }
+  }
+}
+.search-empty { text-align: center; font-size: 13px; color: $text-muted; }
+
 .conversation-body { flex: 1; overflow-y: auto; padding: 24px; }
 .messages { display: flex; flex-direction: column; gap: 16px; }
 
@@ -97,7 +109,6 @@
 .msg-row.out .msg-col { align-items: flex-end; }
 .msg-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; margin-right: 8px; align-self: flex-end; flex-shrink: 0; }
 .msg-sender { font-size: 12px; font-weight: 600; color: $text-muted; padding-left: 4px; }
-.msg-time { padding: 0 4px; color: $text-muted; font-size: 11px; line-height: 1.2; }
 .msg {
   max-width: 100%; padding: 10px 14px; border-radius: 12px;
   display: flex; flex-direction: column; gap: 8px;
@@ -114,6 +125,7 @@
 }
 
 .chat-footer {
+  position: relative;
   display: flex; align-items: center; gap: 12px;
   padding: 16px; background: #fff; border-top: 1px solid $border;
 
@@ -122,6 +134,14 @@
     background: $bg-sidebar; color: $text-main; outline: none;
     &:focus { border-color: $primary; }
   }
+
+  .emoji-panel {
+    position: absolute; right: 16px; bottom: calc(100% + 8px);
+    z-index: 10;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+    border-radius: 12px;
+  }
+
   .send-btn {
     width: 48px; height: 48px; border: 0; border-radius: 12px; background: $primary; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
