@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { ChangeEvent, FormEvent } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCamera, faLock, faChevronRight } from '@fortawesome/free-solid-svg-icons';
-import {
-    getCurrentProfile,
-    getCurrentUser,
-    saveCurrentProfile,
-} from '../../services/profileStorage';
+import {getCurrentProfile, getCurrentUser, saveCurrentProfile,} from '../../services/profileStorage';
 import './SettingsPageStyle.scss';
 
 type Gender = 'male' | 'female' | 'other';
@@ -84,6 +81,7 @@ async function compressAvatar(file: File): Promise<string> {
 }
 
 function SettingsPage() {
+    const navigate = useNavigate();
     const initialProfile = loadProfile();
     const initialAvatarUrl = getCurrentProfile()?.avatarUrl ?? null;
 
@@ -325,7 +323,11 @@ function SettingsPage() {
 
                 <section className="settings__card">
                     <h2 className="settings__card-title">Bảo mật</h2>
-                    <button type="button" className="settings__row">
+                    <button
+                        type="button"
+                        className="settings__row"
+                        onClick={() => navigate("/auth/change-password")}
+                    >
                         <span className="settings__row-icon">
                             <FontAwesomeIcon icon={faLock} />
                         </span>
