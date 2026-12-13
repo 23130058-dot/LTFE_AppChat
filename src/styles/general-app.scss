@@ -77,17 +77,23 @@
   .chat-header-user { display: flex; gap: 12px; align-items: center; cursor: pointer; }
   .chat-status { font-size: 12px; color: $text-muted; }
   .chat-header-actions { display: flex; align-items: center; gap: 16px; }
+  .icon-btn { color: #475569; }
+  .icon-btn svg { display: block; opacity: 1; visibility: visible; }
   .vline { width: 1px; height: 24px; background: $border; }
 }
 
 //Thanh tim kiem tin nhan (nam duoi header khung chat)
 .search-bar {
+  width: 100%; flex: none; min-width: 0;
   padding: 8px 16px; background: #fff; border-bottom: 1px solid $border;
 
   .search-input {
-    width: 100%; padding: 8px 14px; border: 1px solid $border; border-radius: 10px;
+    display: block; box-sizing: border-box; width: 100%; min-width: 0; height: 44px;
+    padding: 8px 14px; border: 1px solid $border; border-radius: 10px;
     background: $bg-sidebar; color: $text-main; outline: none;
-    &:focus { border-color: $primary; }
+    font: inherit; line-height: 1.4;
+    &::placeholder { color: #64748b; opacity: 1; }
+    &:focus { border-color: $primary; box-shadow: 0 0 0 2px rgba(255, 122, 0, 0.14); }
   }
 }
 .search-empty { text-align: center; font-size: 13px; color: $text-muted; }
