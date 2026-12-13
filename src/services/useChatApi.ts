@@ -2,7 +2,7 @@ import { ensureSocketAuthenticated, onMessage, send, isSocketAuthenticated, disc
 import { clearCurrentUser, clearLoginCode, getCurrentUser, getLoginCode, } from "./profileStorage";
 
 //Cac ham goi API cua sv chat:
-const CHECK_USER_ONLINE_REQUEST = "CHAT_CHECK_USER_ONLINE";
+const CHECK_USER_ONLINE_REQUEST = "CHECK_USER_ONLINE";
 const CHECK_USER_ONLINE_RESPONSE = "CHECK_USER_ONLINE";
 
 const EXIST_REQUEST = "CHECK_USER_EXIST";
