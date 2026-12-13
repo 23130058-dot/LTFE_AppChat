@@ -487,6 +487,49 @@ const GeneralApp = () => {
     }, []);
 
     // Kiểm tra trạng thái cá nhân và trạng thái thành viên trong nhóm.
+    // Cập nhật trạng thái online của một user vào chat 1-1 và các phòng có user đó.
+    const applyPresence = (name: string, online: boolean) => {
+        const key = name.trim().toLowerCase();
+        if (!key) return;
+
+        setChats((current) =>
+            current.map((chat) => {
+                if (chat.chatType === 0) {
+                    const target = (chat.chatTarget || chat.name)
+                        .trim()
+                        .toLowerCase();
+
+                    return target === key && chat.online !== online
+                        ? { ...chat, online }
+                        : chat;
+                }
+
+                if (chat.chatType === 1 && chat.members) {
+                    const memberKeys = chat.members.map((member) =>
+                        member.trim().toLowerCase(),
+                    );
+                    if (!memberKeys.includes(key)) return chat;
+
+                    const memberOnline = { ...chat.memberOnline, [key]: online };
+                    const states = memberKeys.map((member) => memberOnline[member]);
+
+                    // Có ít nhất một thành viên online thì nhóm online.
+                    // Chưa kiểm tra hết mà chưa thấy ai online thì giữ trạng thái cũ.
+                    const groupOnline = states.some((state) => state === true)
+                        ? true
+                        : states.every((state) => state !== undefined)
+                            ? false
+                            : chat.online;
+
+                    return { ...chat, memberOnline, online: groupOnline };
+                }
+
+                return chat;
+            }),
+        );
+    };
+
+    // Kiểm tra nền cho các chat gần đây: cập nhật từng người ngay khi có kết quả.
     useEffect(() => {
         if (!hasLoaded) return;
 
@@ -499,114 +542,45 @@ const GeneralApp = () => {
 
             try {
                 const currentUser = getCurrentUser().trim().toLowerCase();
-                const currentChats = chatsRef.current;
+
+                // Mình đang dùng app nên chắc chắn đang online.
+                if (currentUser) applyPresence(currentUser, true);
+
                 const targets = new Map<string, string>();
 
-                const addTarget = (username: string) => {
-                    const cleanName = username.trim();
-                    const normalizedName = cleanName.toLowerCase();
+                [...chatsRef.current]
+                    .sort(
+                        (a, b) => (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0),
+                    )
+                    .forEach((chat) => {
+                        const names =
+                            chat.chatType === 1
+                                ? (chat.members ?? [])
+                                : [chat.chatTarget || chat.name];
 
-                    if (cleanName && !targets.has(normalizedName)) {
-                        targets.set(normalizedName, cleanName);
-                    }
-                };
+                        names.forEach((name) => {
+                            const cleanName = name.trim();
+                            const key = cleanName.toLowerCase();
 
-                currentChats.forEach((chat) => {
-                    if (chat.chatType === 1) {
-                        (chat.members ?? []).forEach(addTarget);
-                    } else if (chat.chatType === 0) {
-                        addTarget(chat.chatTarget || chat.name);
-                    }
-                });
-
-                const statuses = new Map<string, boolean>();
-
-                // checkUserOnline xếp hàng request vì phản hồi API không có tên user.
-                await Promise.all(
-                    [...targets.entries()].map(async ([normalizedName, name]) => {
-                        try {
-                            const online = await checkUserOnline(name, 5000);
-                            statuses.set(normalizedName, online);
-                        } catch (error) {
-                            console.warn(
-                                `Không kiểm tra được trạng thái của ${name}:`,
-                                error,
-                            );
-                        }
-                    }),
-                );
-
-                if (cancelled) return;
-
-                setChats((current) =>
-                    current.map((chat) => {
-                        if (chat.chatType === 1) {
-                            // Chưa có danh sách thành viên thì chưa thể tính trạng thái nhóm.
-                            if (chat.members === undefined) return chat;
-
-                            const members = [
-                                ...new Set(
-                                    chat.members
-                                        .map((member) =>
-                                            member.trim().toLowerCase(),
-                                        )
-                                        .filter(Boolean),
-                                ),
-                            ];
-
-                            if (members.length === 0) return chat;
-
-                            // Lưu trạng thái từng thành viên để hiện trong danh sách thành viên.
-                            // Thành viên nào request lỗi thì giữ trạng thái cũ.
-                            const memberOnline: Record<string, boolean> = {
-                                ...chat.memberOnline,
-                            };
-                            members.forEach((member) => {
-                                const status = statuses.get(member);
-                                if (status !== undefined) {
-                                    memberOnline[member] = status;
-                                }
-                            });
-
-                            const hasOnlineMember = members.some(
-                                (member) => statuses.get(member) === true,
-                            );
-
-                            if (hasOnlineMember) {
-                                return { ...chat, online: true, memberOnline };
+                            if (cleanName && key !== currentUser && !targets.has(key)) {
+                                targets.set(key, cleanName);
                             }
+                        });
+                    });
 
-                            // Nếu có request lỗi thì giữ trạng thái cũ,
-                            // tránh đổi thành Offline chỉ vì API timeout.
-                            const allMembersChecked = members.every((member) =>
-                                statuses.has(member),
-                            );
+                // Chỉ kiểm tra tối đa 30 người gần đây nhất để hàng đợi không bị tắc.
+                for (const name of [...targets.values()].slice(0, 30)) {
+                    if (cancelled) return;
 
-                            if (!allMembersChecked) return { ...chat, memberOnline };
-
-                            return { ...chat, online: false, memberOnline };
-                        }
-
-                        if (chat.chatType === 0) {
-                            const target = (
-                                chat.chatTarget || chat.name
-                            )
-                                .trim()
-                                .toLowerCase();
-
-                            if (!statuses.has(target)) return chat;
-
-                            return {
-                                ...chat,
-                                online: statuses.get(target) === true,
-                            };
-                        }
-
-                        // Giữ nguyên trạng thái chat chưa xác định loại.
-                        void currentUser;
-                        return chat;
-                    }),
-                );
+                    try {
+                        applyPresence(name, await checkUserOnline(name, 5000));
+                    } catch (error) {
+                        console.warn(
+                            `Không kiểm tra được trạng thái của ${name}:`,
+                            error,
+                        );
+                    }
+                }
             } finally {
                 refreshing = false;
             }
@@ -616,7 +590,7 @@ const GeneralApp = () => {
 
         const intervalId = window.setInterval(() => {
             void refreshPresence();
-        }, 30000);
+        }, 60000);
 
         return () => {
             cancelled = true;
@@ -624,57 +598,49 @@ const GeneralApp = () => {
         };
     }, [hasLoaded, presenceVersion]);
 
-    // Khi mở khung thông tin của phòng: kiểm tra online từng thành viên và cập nhật ngay
-    // khi có kết quả của từng người (không chờ cả đợt như refreshPresence).
+    // Chat đang mở: kiểm tra ưu tiên và thường xuyên hơn (1-1: người kia, phòng: các thành viên).
+    const activeChat = chats.find((chat) => chat.id === activeId);
     const activeMembersKey =
-        chats.find((chat) => chat.id === activeId && chat.chatType === 1)
-            ?.members?.join("|") ?? "";
+        activeChat?.chatType === 1 ? (activeChat.members?.join("|") ?? "") : "";
+    const activeTarget =
+        activeChat?.chatType === 0
+            ? activeChat.chatTarget || activeChat.name
+            : "";
 
     useEffect(() => {
-        if (!hasLoaded || !showInfo || !activeMembersKey) return;
+        if (!hasLoaded || (!activeMembersKey && !activeTarget)) return;
 
         let cancelled = false;
-        const roomId = activeId;
-        const names = activeMembersKey.split("|");
+        const currentUser = getCurrentUser().trim().toLowerCase();
+        const names = activeTarget ? [activeTarget] : activeMembersKey.split("|");
 
-        const checkMembers = () => {
-            names.forEach((name) => {
-                checkUserOnline(name, 8000)
-                    .then((online) => {
-                        if (cancelled) return;
-                        const key = name.trim().toLowerCase();
+        const checkActive = () => {
+            if (currentUser) applyPresence(currentUser, true);
 
-                        setChats((current) =>
-                            current.map((chat) =>
-                                chat.id === roomId
-                                    ? {
-                                        ...chat,
-                                        memberOnline: {
-                                            ...chat.memberOnline,
-                                            [key]: online,
-                                        },
-                                    }
-                                    : chat,
-                            ),
-                        );
-                    })
-                    .catch((error) => {
-                        console.warn(
-                            `Không kiểm tra được trạng thái của ${name}:`,
-                            error,
-                        );
-                    });
-            });
+            names
+                .filter((name) => name.trim().toLowerCase() !== currentUser)
+                .forEach((name) => {
+                    checkUserOnline(name, 8000, true)
+                        .then((online) => {
+                            if (!cancelled) applyPresence(name, online);
+                        })
+                        .catch((error) => {
+                            console.warn(
+                                `Không kiểm tra được trạng thái của ${name}:`,
+                                error,
+                            );
+                        });
+                });
         };
 
-        checkMembers();
-        const intervalId = window.setInterval(checkMembers, 15000);
+        checkActive();
+        const intervalId = window.setInterval(checkActive, 10000);
 
         return () => {
             cancelled = true;
             window.clearInterval(intervalId);
         };
-    }, [hasLoaded, showInfo, activeId, activeMembersKey]);
+    }, [hasLoaded, activeId, activeMembersKey, activeTarget]);
 
     useEffect(() => {
         if (!hasLoaded || !activeId) return;
