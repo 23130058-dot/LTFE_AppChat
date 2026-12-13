@@ -1,4 +1,5 @@
 import type { Chat } from "../types/chat";
+import { getChatAvatar } from "../services/avatar";
 
 interface Props {
     chat: Chat;
@@ -32,7 +33,7 @@ function formatChatTime(value: string): string {
 const ChatElement = ({ chat, active, onClick }: Props) => (
     <div className={`chat-item ${active ? "active" : ""}`} onClick={onClick}>
         <div className="avatar-wrap">
-            <img src={chat.avatar_url} alt={chat.name} className="avatar" />
+            <img src={getChatAvatar(chat)} alt={chat.name} className="avatar" />
             {chat.online && <span className="status-online" />}
         </div>
         <div className="chat-info">

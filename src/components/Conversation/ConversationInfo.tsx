@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import {X, PencilSimple, Bell, BellSlash, PushPin, CaretDown, Link, Warning, Trash, SignOut, Users, Crown,} from "phosphor-react";
 import type { Chat } from "../../types/chat";
 import { getCurrentUser, getProfile } from "../../services/profileStorage";
+import { getChatAvatar } from "../../services/avatar";
 import "../../styles/conservation-info.scss";
 
 interface Props {
@@ -202,7 +203,7 @@ const ConversationInfo = ({
                 {/* avatar + ten */}
                 <div className="info-profile">
                     <div className="info-avatar">
-                        <img src={chat.avatar_url} alt={chat.name} />
+                        <img src={getChatAvatar(chat)} alt={chat.name} />
                         {chat.online && <span className="status-online" />}
                     </div>
                     <div className="info-name">{chat.name}</div>
