@@ -203,6 +203,30 @@
   background: #E5E7EB;
 }
 
+.search-bar {
+  padding: 8px 16px;
+  background: #fff;
+  border-bottom: 1px solid #E5E7EB;
+}
+.search-bar .search-input {
+  width: 100%;
+  padding: 8px 14px;
+  border: 1px solid #E5E7EB;
+  border-radius: 10px;
+  background: #F7F7F8;
+  color: #1F1F1F;
+  outline: none;
+}
+.search-bar .search-input:focus {
+  border-color: #FF7A00;
+}
+
+.search-empty {
+  text-align: center;
+  font-size: 13px;
+  color: #6B7280;
+}
+
 .conversation-body {
   flex: 1;
   overflow-y: auto;
@@ -269,13 +293,6 @@
   font-weight: 600;
   color: #6B7280;
   padding-left: 4px;
-}
-
-.msg-time {
-  padding: 0 4px;
-  color: #6B7280;
-  font-size: 11px;
-  line-height: 1.2;
 }
 
 .msg {
