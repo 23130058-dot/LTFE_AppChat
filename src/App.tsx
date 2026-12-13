@@ -8,6 +8,7 @@ import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
 import ResetPassword from "./pages/auth/ResetPassword";
 import NewPassword from "./pages/auth/NewPassword";
+import ChangePassword from "./pages/auth/ChangePassword";
 import GroupDetailsPage from "./pages/Groups/GroupDetailsPage";
 
 function AuthLayout({ children }: { children: ReactNode }) {
@@ -27,6 +28,7 @@ function App() {
             <Route path="/auth/register" element={<AuthLayout><Register /></AuthLayout>}/>
             <Route path="/auth/reset-password" element={<AuthLayout><ResetPassword /></AuthLayout>}/>
             <Route path="/auth/new-password" element={<AuthLayout><NewPassword /></AuthLayout>}/>
+            <Route path="/auth/change-password" element={<AuthLayout><ChangePassword /></AuthLayout>}/>
             <Route path="/reset-password" element={<AuthLayout><NewPassword /></AuthLayout>}/>
 
             {/* Các trang chính */}

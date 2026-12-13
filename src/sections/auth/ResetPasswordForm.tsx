@@ -54,7 +54,7 @@ export default function ResetPasswordForm() {
 
     return (
         <FormProvider methods={methods} onSubmit={onSubmit}>
-            <div style={{ display: 'grid', gap: 16 }}>
+            <div className="auth-form">
                 {apiError && <Alert severity="error">{apiError}</Alert>}
 
                 {success && <Alert severity="success">{success}</Alert>}

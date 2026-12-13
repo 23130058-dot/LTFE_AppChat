@@ -5,6 +5,9 @@ import "./index.css";
 import "./styles/dark-theme.scss";
 import App from "./App";
 
+const savedTheme = localStorage.getItem("chat-theme");
+document.documentElement.setAttribute("data-theme", savedTheme === "dark" ? "dark" : "light",);
+
 createRoot(document.getElementById("root")!).render(
     <StrictMode>
         <BrowserRouter>

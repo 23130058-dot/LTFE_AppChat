@@ -244,7 +244,7 @@ export default function RegisterForm() {
                                         onClick={() =>
                                             setShowPassword((value) => !value)
                                         }
-                                        sx={{ minWidth: 0, p: 0.5 }}
+                                        className="password-toggle"
                                     >
                                         {showPassword ? (
                                             <EyeSlash size={20} />
@@ -277,7 +277,7 @@ export default function RegisterForm() {
                                                 (value) => !value,
                                             )
                                         }
-                                        sx={{ minWidth: 0, p: 0.5 }}
+                                        className="password-toggle"
                                     >
                                         {showConfirmPassword ? (
                                             <EyeSlash size={20} />
@@ -304,7 +304,7 @@ export default function RegisterForm() {
                     type="submit"
                     variant="contained"
                     disabled={isSubmitting}
-                    sx={{ mt: 0.5, py: 1.35 }}
+                    className="auth-submit-button"
                 >
                     {isSubmitting ? 'Đang đăng ký...' : 'Đăng ký'}
                 </Button>

@@ -1,19 +1,14 @@
 import { useState } from "react";
-import {
-    Alert,
-    Button,
-    IconButton,
-    InputAdornment,
-} from "@mui/material";
+import {Alert, Button, IconButton, InputAdornment,} from "@mui/material";
 import { Eye, EyeSlash } from "phosphor-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as Yup from "yup";
-
 import FormProvider from "../../components/hook-form/FormProvider";
 import { RHFTextField } from "../../components/hook-form";
 import { requestAuth } from "../../services/appChatSocket";
+import "../../styles/login.scss";
 
 type Values = {
     password: string;
@@ -75,7 +70,7 @@ export default function NewPasswordForm() {
 
     return (
         <FormProvider methods={methods} onSubmit={onSubmit}>
-            <div style={{ display: "grid", gap: 16 }}>
+            <div className="auth-form">
                 {apiError && <Alert severity="error">{apiError}</Alert>}
                 {success && <Alert severity="success">{success}</Alert>}
 

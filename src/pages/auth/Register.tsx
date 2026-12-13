@@ -1,19 +1,19 @@
 import { Typography } from '@mui/material';
 import RegisterForm from '../../sections/auth/RegisterForm';
 import AuthSocial from '../../sections/auth/AuthSocial';
+import '../../styles/login.scss';
 
 const Register = () => {
     return (
-        <div style={{ width: '100%', maxWidth: 480, marginLeft: 'auto', marginRight: 'auto' }}>
-            <Typography variant="h4" sx={{ mb: 2 }}>Tạo tài khoản</Typography>
-
+        <div className="auth-page">
+            <Typography variant="h4" className="auth-page-title">Tạo tài khoản</Typography>
             <RegisterForm />
-            <Typography component="div" sx={{ color: "text.secondary", mt: 3, typography: "caption", textAlign: "center" }}>
+            <Typography component="div" className="auth-caption">
                 Bằng việc đăng ký, bạn đồng ý với các điều khoản sử dụng và chính sách bảo mật.
             </Typography>
             <AuthSocial />
         </div>
-    )
-}
+    );
+};
 
-export default Register
+export default Register;
