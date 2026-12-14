@@ -549,4 +549,47 @@
   background-color: #3b4350 !important;
 }
 
+:root[data-theme=dark] .chat-header .icon-btn {
+  color: #e5e7eb !important;
+}
+
+:root[data-theme=dark] .chat-header .icon-btn svg {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+:root[data-theme=dark] .chat-header .icon-btn.active {
+  color: #ffad66 !important;
+  background-color: #493729 !important;
+}
+
+:root[data-theme=dark] .chat-header .icon-btn:hover {
+  color: #ffbd85 !important;
+  background-color: #303744 !important;
+}
+
+:root[data-theme=dark] .search-bar {
+  background: #20232b !important;
+  border-bottom-color: #3b4350 !important;
+}
+
+:root[data-theme=dark] .search-bar .search-input {
+  color: #f1f5f9 !important;
+  -webkit-text-fill-color: #f1f5f9 !important;
+  background: #1b2029 !important;
+  border: 1px solid #536071 !important;
+  border-radius: 10px;
+}
+
+:root[data-theme=dark] .search-bar .search-input::placeholder {
+  color: #aeb8c7 !important;
+  -webkit-text-fill-color: #aeb8c7 !important;
+  opacity: 1 !important;
+}
+
+:root[data-theme=dark] .search-bar .search-input:focus {
+  border-color: #ff9a3d !important;
+  box-shadow: 0 0 0 2px rgba(255, 154, 61, 0.2) !important;
+}
+
 /*# sourceMappingURL=dark-theme.css.map */

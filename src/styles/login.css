@@ -178,5 +178,87 @@
     grid-template-columns: 1fr;
   }
 }
+/* Khung chung cho các trang xác thực */
+.auth-page {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.auth-page-title {
+  display: block;
+  margin-bottom: 16px;
+}
+
+.auth-description {
+  display: block;
+  margin-bottom: 32px;
+  color: #6B7280;
+}
+
+.auth-caption {
+  margin-top: 24px;
+  color: #6B7280;
+  font-size: 12px;
+  text-align: center;
+}
+
+.auth-back-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  margin: 24px auto 0;
+}
+
+.auth-social {
+  margin-top: 8px;
+}
+
+.auth-social-divider {
+  margin: 20px 0;
+  color: #6B7280;
+  font-size: 12px;
+}
+.auth-social-divider::before, .auth-social-divider::after {
+  border-top-style: dashed;
+}
+
+.auth-social-icons {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+}
+
+.password-toggle {
+  min-width: 0;
+  padding: 4px;
+}
+
+.auth-submit-button {
+  margin-top: 4px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.change-password-page .auth-page-title {
+  margin-bottom: 10px;
+  font-size: 30px;
+  font-weight: 700;
+}
+.change-password-page .auth-description {
+  margin-bottom: 28px;
+  line-height: 1.6;
+}
+.change-password-page .change-password-form {
+  gap: 18px;
+}
+
+@media (max-width: 600px) {
+  .change-password-page {
+    padding: 0 16px;
+  }
+}
 
 /*# sourceMappingURL=login.css.map */
