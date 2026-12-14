@@ -197,6 +197,14 @@
   align-items: center;
   gap: 16px;
 }
+.chat-header .icon-btn {
+  color: #475569;
+}
+.chat-header .icon-btn svg {
+  display: block;
+  opacity: 1;
+  visibility: visible;
+}
 .chat-header .vline {
   width: 1px;
   height: 24px;
@@ -204,21 +212,35 @@
 }
 
 .search-bar {
+  width: 100%;
+  flex: none;
+  min-width: 0;
   padding: 8px 16px;
   background: #fff;
   border-bottom: 1px solid #E5E7EB;
 }
 .search-bar .search-input {
+  display: block;
+  box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  height: 44px;
   padding: 8px 14px;
   border: 1px solid #E5E7EB;
   border-radius: 10px;
   background: #F7F7F8;
   color: #1F1F1F;
   outline: none;
+  font: inherit;
+  line-height: 1.4;
+}
+.search-bar .search-input::placeholder {
+  color: #64748b;
+  opacity: 1;
 }
 .search-bar .search-input:focus {
   border-color: #FF7A00;
+  box-shadow: 0 0 0 2px rgba(255, 122, 0, 0.14);
 }
 
 .search-empty {

@@ -8,16 +8,6 @@ interface Props {
     group?: boolean;
 }
 
-function getInitials(name: string): string {
-    const parts = name.trim().split(/\s+/).filter(Boolean);
-
-    if (parts.length > 1) {
-        return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-    }
-
-    return name.trim().slice(0, 2).toUpperCase() || "?";
-}
-
 //Khung cua tin nhan tin nhan den thi se nam ben trai tin nhan gui di xe nam ben phai.
 const Row = ({ el, children }: Props & { children: ReactNode }) => {
     // Trong phòng chat, tin của người khác hiện kèm avatar và tên người gửi.
